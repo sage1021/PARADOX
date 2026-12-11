@@ -96,6 +96,50 @@ A benchmark on the target low-end devices is still needed.
   content, spawn enemies or change the shops.
 - **Collision is circles and a height field.** No jump, no slopes that block movement.
 
+## 5. Systems added in Prompt 10
+
+### Architecture
+
+- `src/events.ts` — small typed event bus.
+- `src/state.ts` — versioned `GameState`, defaults, helpers for shared items and
+  flags.
+- `src/content.ts` — equipment catalogue, shared item definitions, quest
+  definitions, starting equipment.
+- `src/stats.ts` — base character stats and effective stats with equipment bonuses.
+- `src/save.ts` — save/load/hasSave/deleteSave with validation and field merge.
+- `src/dialogue.ts` — NPC dialogue lines.
+
+### Integration
+
+- `game.ts` now takes `GameState` and `EventBus`. It syncs HP, active character,
+  equipment effects, shards, XP, quest progress, flags, discoveries and talked NPCs.
+- Defeating the Warden completes `q_defeat_warden` and grants shards/XP.
+- Touching the rift completes `q_reach_rift`.
+- Visiting the camp and talking to all six villagers complete their quests.
+- Discovering the oasis/rift records landmarks.
+- `main.ts` adds CONTINUE, inventory/shop (`I`), quests (`K`), character (`C`),
+  tonic (`R`), dialogue panels, periodic save and load.
+
+### Tests performed
+
+- `npx tsc --noEmit` exit 0.
+- `npm run build` exit 0 (570.38 kB, 150.42 kB gzip).
+- Browser: NEW GAME, CONTINUE, save/load (shards 999 round-trip), inventory panel,
+  shop buy, equip, damage change (26 → 36), character switch (own stats), quest
+  panel, dialogue panel, discovery toast.
+
+### Known bugs and limits
+
+- Save cadence is 15 s plus pause/unload; a crash can lose recent progress.
+- Character switching is not gated by unlock state; all three are available from
+  the start in 3D.
+- Dungeons, interiors, multiple regions, full dialogue trees, merchants with real
+  stock, world map, settings persistence and audio are not implemented in 3D.
+- Villagers do not react to enemies or to the player's weapon.
+- No navigation mesh or crowd avoidance.
+- Cloud-browser FPS stays 4–11 at 720p in software rendering; real hardware
+  benchmark still needed.
+
 ## 5. Plan
 
 1. Move the rules that the 2D harness proves into this build: save, inventory,

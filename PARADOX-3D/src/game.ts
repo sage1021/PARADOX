@@ -11,27 +11,14 @@ import {
   EnemyKind,
   EnemyRig,
 } from './models';
+import { CHAR_STATS } from './stats';
+import { EventBus } from './events';
+import { GameState } from './state';
+import { effectiveStats } from './stats';
 
 export type Mode = 'menu' | 'play';
 
-interface CharStats {
-  name: string;
-  domain: string;
-  maxHp: number;
-  damage: number;
-  run: number;
-  walk: number;
-  range: number;
-  cooldown: number;
-  ranged: boolean;
-  accent: string;
-}
-
-export const CHAR_STATS: Record<CharId, CharStats> = {
-  jon: { name: 'JON LEE HAN', domain: 'DUALITY', maxHp: 150, damage: 26, run: 5.8, walk: 2.9, range: 2.35, cooldown: 0.28, ranged: false, accent: '#e07a68' },
-  vivian: { name: 'VIVIAN SMITH', domain: 'CHOICE-SIGHT', maxHp: 118, damage: 21, run: 6.1, walk: 3.0, range: 3.4, cooldown: 0.26, ranged: true, accent: '#6ad9cf' },
-  yu: { name: 'YU VAN GOH', domain: 'EMPTINESS', maxHp: 132, damage: 29, run: 5.6, walk: 2.8, range: 2.5, cooldown: 0.34, ranged: false, accent: '#d8d6cf' },
-};
+export { CHAR_STATS };
 
 interface Enemy {
   kind: EnemyKind;
@@ -122,6 +109,9 @@ export class SliceGame {
   private boss: Enemy | null = null;
   riftActive = false;
 
+  dialogueNpc: string | null = null;
+  dialogueIndex = 0;
+
   private menuCamReady = false;
 
   camYaw = Math.PI * 0.15;
@@ -135,16 +125,26 @@ export class SliceGame {
   phase: DayPhase = 'day';
   private phaseClock = 0;
 
-  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, world: World, quality: QualitySettings, callbacks: GameCallbacks) {
+  readonly events: EventBus;
+  state: GameState;
+
+  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, world: World, quality: QualitySettings, callbacks: GameCallbacks, state: GameState, events: EventBus) {
     this.scene = scene;
     this.camera = camera;
     this.world = world;
     this.qualitySettings = quality;
     this.callbacks = callbacks;
+    this.state = state;
+    this.events = events;
     this.obstacleList = [...world.obstacles];
     this.pos.set(0, terrainHeight(0, -6), -6);
 
-    this.hp = { jon: CHAR_STATS.jon.maxHp, vivian: CHAR_STATS.vivian.maxHp, yu: CHAR_STATS.yu.maxHp };
+    // Sync hp from state (or defaults).
+    for (const c of ['jon', 'vivian', 'yu'] as CharId[]) {
+      if (!state.characters[c].hp) state.characters[c].hp = CHAR_STATS[c].maxHp;
+    }
+    this.hp = { jon: state.characters.jon.hp, vivian: state.characters.vivian.hp, yu: state.characters.yu.hp };
+    this.active = state.activeChar;
 
     this.playerRig = buildCharacter('jon');
     this.playerGroup = new THREE.Group();
@@ -232,6 +232,9 @@ export class SliceGame {
     this.attackCooldown = 0;
     this.attackTimer = 0;
     this.callbacks.onToast(CHAR_STATS[id].name + '\n' + CHAR_STATS[id].domain);
+    this.active = id;
+    this.state.activeChar = id;
+    this.state.characters[id].unlocked = true;
     this.callbacks.onBossChange();
   }
 
@@ -239,7 +242,7 @@ export class SliceGame {
 
   private attack(): void {
     if (this.attackCooldown > 0 || this.dodgeTimer > 0) return;
-    const stats = CHAR_STATS[this.active];
+    const stats = effectiveStats(this.active, this.state);
     this.attackCooldown = stats.cooldown;
     this.attackTimer = stats.cooldown * 0.9;
     this.comboStep = this.comboWindow > 0 ? (this.comboStep + 1) % 3 : 0;
@@ -302,12 +305,23 @@ export class SliceGame {
     en.state = 'dead';
     en.deadTime = 0;
     this.spawnVfx(en.rig.root.position.clone(), en.rig.accent.getHex(), en.isBoss ? 4.2 : 1.6, 0.8);
+    // Rewards.
+    const shards = en.isBoss ? 25 : 3;
+    const xp = en.isBoss ? 60 : 8;
+    this.state.shards += shards;
+    this.state.xp += xp;
+    if (en.isBoss) {
+      this.state.stabilizedSites.push('rift');
+      this.completeQuest('q_defeat_warden');
+    }
+    this.events.emit({ type: 'enemyKilled', kind: en.kind, isBoss: en.isBoss, x: en.rig.root.position.x, z: en.rig.root.position.z });
     if (en.isBoss) {
       this.boss = null;
       this.riftActive = false;
       this.world.setRiftActive(false);
       this.callbacks.onToast('ANOMALY STABILISED\n' + en.rig.kind.toUpperCase() + ' RETURNED TO THE RECORD');
       this.callbacks.onBossChange();
+      this.events.emit({ type: 'bossDefeated' });
     }
     this.callbacks.onBossChange();
   }
@@ -322,7 +336,7 @@ export class SliceGame {
   private useAbility(): void {
     if (this.abilityCooldown > 0) return;
     this.abilityCooldown = 5.2;
-    const stats = CHAR_STATS[this.active];
+    const stats = effectiveStats(this.active, this.state);
     this.spawnVfx(this.playerGroup.position.clone(), Number('0x' + stats.accent.slice(1)), 4.5, 0.55);
     for (const en of this.enemies) {
       if (en.state === 'dead') continue;
@@ -338,10 +352,32 @@ export class SliceGame {
     if (villager) {
       villager.faceTowards(this.playerGroup.position);
       this.callbacks.onToast(villager.spec.name + '\n' + villager.spec.line);
+      this.dialogueNpc = villager.spec.name;
+      this.dialogueIndex = 0;
+      const key = villager.spec.name;
+      this.state.talkedNpcs[key] = (this.state.talkedNpcs[key] ?? 0) + 1;
+      this.events.emit({ type: 'npcTalked', npcId: key });
+      // Quest progress: visit camp + talk all.
+      if (!this.state.flags['camp_visited']) {
+        this.state.flags['camp_visited'] = true;
+        this.state.shards += 5;
+        this.state.xp += 15;
+        this.completeQuest('q_visit_camp');
+        this.events.emit({ type: 'flagSet', flag: 'camp_visited' });
+      }
+      if (Object.keys(this.state.talkedNpcs).length >= 6) {
+        if (!this.state.flags['all_villagers_talked']) {
+          this.state.flags['all_villagers_talked'] = true;
+          this.state.shards += 10;
+          this.state.xp += 25;
+          this.completeQuest('q_talk_all_villagers');
+        }
+      }
       return;
     }
     const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
     if (d > 7 || this.riftActive) return;
+    this.completeQuest('q_reach_rift');
     this.spawnBoss();
   }
 
@@ -356,6 +392,20 @@ export class SliceGame {
       }
     }
     return best;
+  }
+
+  completeQuest(id: string): void {
+    const q = this.state.quests.find((q) => q.id === id);
+    if (!q || q.status === 'completed') return;
+    q.status = 'completed';
+    this.events.emit({ type: 'questCompleted', questId: id });
+    const titles: Record<string, string> = {
+      q_reach_rift: 'Touch the Buried Meridian Rift',
+      q_defeat_warden: 'Stabilise the Anomaly',
+      q_visit_camp: 'Visit the Camp',
+      q_talk_all_villagers: 'Meet the Camp',
+    };
+    this.callbacks.onToast('QUEST COMPLETE\n' + (titles[id] ?? id));
   }
 
   private setPhase(phase: DayPhase): void {
@@ -489,6 +539,7 @@ export class SliceGame {
     this.abilityCooldown = Math.max(0, this.abilityCooldown - dt);
 
     this.updateMovement(dt);
+    this.checkDiscoveries();
     this.updateEnemies(dt, time);
     this.updateProjectiles(dt);
     this.updateVfx(dt);
@@ -547,7 +598,7 @@ export class SliceGame {
   }
 
   private updateMovement(dt: number): void {
-    const stats = CHAR_STATS[this.active];
+    const stats = effectiveStats(this.active, this.state);
     let ix = 0;
     let iz = 0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iz += 1;
@@ -608,7 +659,7 @@ export class SliceGame {
   }
 
   private animatePlayer(time: number): void {
-    const stats = CHAR_STATS[this.active];
+    const stats = effectiveStats(this.active, this.state);
     const speed = Math.hypot((this.playerGroup.position.x - this.lastPos.x) / 0.016, 0);
     this.lastPos.copy(this.playerGroup.position);
     animateCharacter(this.playerRig, {
@@ -623,6 +674,23 @@ export class SliceGame {
   }
 
   private lastPos = new THREE.Vector3();
+
+  private checkDiscoveries(): void {
+    const dOasis = Math.hypot(this.pos.x - OASIS.x, this.pos.z - OASIS.z);
+    if (dOasis < 6 && !this.state.flags['oasis_discovered']) {
+      this.state.flags['oasis_discovered'] = true;
+      if (!this.state.discoveredLandmarks.includes('oasis')) this.state.discoveredLandmarks.push('oasis');
+      this.state.shards += 2;
+      this.callbacks.onToast('DISCOVERED\nTHE OASIS');
+      this.events.emit({ type: 'discovery', id: 'oasis' });
+    }
+    const dRift = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
+    if (dRift < 6 && !this.state.flags['rift_discovered']) {
+      this.state.flags['rift_discovered'] = true;
+      if (!this.state.discoveredLandmarks.includes('rift')) this.state.discoveredLandmarks.push('rift');
+      this.events.emit({ type: 'discovery', id: 'rift' });
+    }
+  }
 
   private updateEnemies(dt: number, time: number): void {
     for (const en of this.enemies) {
@@ -725,13 +793,15 @@ export class SliceGame {
     this.invuln = 0.45;
     this.hitTimer = 0.35;
     this.hp[this.active] = Math.max(0, this.hp[this.active] - dmg);
+    this.state.characters[this.active].hp = this.hp[this.active];
     this.callbacks.onPlayerDamaged();
     this.callbacks.onFloater(this.playerGroup.position.clone().add(new THREE.Vector3(0, 1.9, 0)), '-' + dmg, 'normal');
     if (this.hp[this.active] <= 0) this.respawn();
   }
 
   private respawn(): void {
-    this.hp[this.active] = CHAR_STATS[this.active].maxHp;
+    this.hp[this.active] = effectiveStats(this.active, this.state).maxHp;
+    this.state.characters[this.active].hp = this.hp[this.active];
     this.pos.set(0, terrainHeight(0, -6), -6);
     this.invuln = 1.6;
     this.callbacks.onToast('PERSPECTIVE LOST\nRETURNED TO THE WAYSTONE');
@@ -807,12 +877,17 @@ export class SliceGame {
 
   /* ---------- ui data ---------- */
 
+  healPlayer(amount: number): void {
+    this.hp[this.active] = Math.min(this.playerMaxHp, this.hp[this.active] + amount);
+    this.state.characters[this.active].hp = this.hp[this.active];
+  }
+
   get playerHp(): number {
     return this.hp[this.active];
   }
 
   get playerMaxHp(): number {
-    return CHAR_STATS[this.active].maxHp;
+    return effectiveStats(this.active, this.state).maxHp;
   }
 
   get abilityReady(): number {
@@ -853,6 +928,15 @@ export class SliceGame {
 
   get quality(): QualitySettings {
     return this.qualitySettings;
+  }
+
+  loadState(state: GameState): void {
+    this.state = state;
+    this.active = state.activeChar;
+    for (const c of ['jon', 'vivian', 'yu'] as CharId[]) {
+      if (!state.characters[c].hp) state.characters[c].hp = CHAR_STATS[c].maxHp;
+    }
+    this.hp = { jon: state.characters.jon.hp, vivian: state.characters.vivian.hp, yu: state.characters.yu.hp };
   }
 
   teleport(x: number, z: number): void {

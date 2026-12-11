@@ -3,6 +3,13 @@ import * as THREE from 'three';
 import { applyEnvironment, buildWorld, createEnvironment, QUALITY_SETTINGS, Quality } from './world';
 import { CHAR_STATS, SliceGame } from './game';
 import type { CharId } from './models';
+import { GameState, defaultState } from './state';
+import { EventBus } from './events';
+import { loadGame, saveGame, hasSave } from './save';
+import { dialogueFor } from './dialogue';
+import { SHARED_ITEM_DEFS, EQUIPMENT_CATALOG, QUEST_DEFS } from './content';
+import { deleteSave } from './save';
+import { effectiveStats } from './stats';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLDivElement;
@@ -34,6 +41,8 @@ let scene: THREE.Scene;
 let camera: THREE.PerspectiveCamera;
 let world: ReturnType<typeof buildWorld>;
 let game: SliceGame;
+let gameState: GameState = defaultState();
+let events: EventBus = new EventBus();
 
 let fps = 0;
 let updateMs = 0;
@@ -43,6 +52,7 @@ let fpsClock = 0;
 let fpsSampleStart = performance.now();
 let started = false;
 let uiClock = 0;
+let saveClock = 0;
 
 const floatersList: Array<{ el: HTMLDivElement; pos: THREE.Vector3; life: number }> = [];
 
@@ -103,7 +113,7 @@ function initScene(): void {
       );
     },
     onBossChange: () => updateHud(true),
-  });
+  }, gameState, events);
 
   applyEnvironment(scene);
 }
@@ -130,7 +140,11 @@ function refreshMenuRows(): void {
   menuState.rowEls = [];
 
   if (!started) {
-    const enter = row('01', 'ENTER THE REACH', 'Walk the 3D slice', () => beginGame());
+    if (hasSave()) {
+      const cont = row('01', 'CONTINUE', 'Load saved progress', () => continueGame());
+      menuRows.appendChild(cont);
+    }
+    const enter = row(hasSave() ? '02' : '01', 'NEW GAME', 'Begin a fresh run', () => beginGame());
     menuRows.appendChild(enter);
   } else {
     const resume = row('01', 'RESUME', 'Return to the Reach', () => resumeGame());
@@ -191,17 +205,127 @@ function openPanel(title: string, html: string): void {
   panel.classList.remove('hidden');
 }
 
+let dialogueOpen = false;
+
+function closeDialogue(): void {
+  game.dialogueNpc = null;
+  game.dialogueIndex = 0;
+  dialogueOpen = false;
+  panel.classList.add('hidden');
+}
+
+function renderDialogue(): void {
+  const npc = game.dialogueNpc;
+  if (!npc) { dialogueOpen = false; return; }
+  const dlg = dialogueFor(npc);
+  if (!dlg) { closeDialogue(); return; }
+  const idx = Math.min(game.dialogueIndex, dlg.lines.length - 1);
+  const line = dlg.lines[idx];
+  panelTitle.textContent = npc;
+  panelBody.innerHTML = `<div class="dlg"><p>${line.text}</p><div style="margin-top:8px;"><button id="dlg-next">NEXT</button> <button id="dlg-close">CLOSE</button> <button id="dlg-talk">TALK (E)</button></div></div>`;
+  panel.classList.remove('hidden');
+  const nextBtn = document.getElementById('dlg-next') as HTMLButtonElement;
+  const closeBtn = document.getElementById('dlg-close') as HTMLButtonElement;
+  nextBtn.addEventListener('click', () => {
+    game.dialogueIndex++;
+    if (game.dialogueIndex >= dlg.lines.length) closeDialogue();
+    else renderDialogue();
+  });
+  closeBtn.addEventListener('click', closeDialogue);
+}
+
+function inventoryHtml(): string {
+  let html = '<div class="inv">';
+  html += '<h3>Shared items</h3>';
+  for (const si of gameState.sharedItems) {
+    const def = SHARED_ITEM_DEFS[si.id];
+    if (!def) continue;
+    html += `<div>${def.name} ×${si.quantity} — ${def.description}</div>`;
+  }
+  html += `<h3>Shards: ${gameState.shards} · XP: ${gameState.xp} · Level ${gameState.level}</h3>`;
+  html += '<h3>Equipment (active)</h3>';
+  const char = gameState.characters[game.activeChar];
+  for (const slot of ['weapon', 'garment', 'keepsake']) {
+    const itemId = char.equipped[slot as 'weapon' | 'garment' | 'keepsake'];
+    const item = EQUIPMENT_CATALOG[itemId];
+    html += `<div>${slot}: ${item ? item.name : 'none'}</div>`;
+  }
+  html += '<h3>Owned equipment</h3>';
+  for (const id of char.ownedEquipment) {
+    const item = EQUIPMENT_CATALOG[id];
+    if (!item) continue;
+    const equipped = Object.values(char.equipped).includes(id);
+    html += `<div>${item.name}${equipped ? ' (equipped)' : ''} <button onclick="window.__slice.equip('${id}')">Equip</button></div>`;
+  }
+  html += '<h3>Shop</h3>';
+  const offers = [
+    { id: 'eq_jon_blade', price: 120, owner: 'jon', name: 'Split-Edge Shortblade' },
+    { id: 'eq_jon_coat_heavy', price: 150, owner: 'jon', name: 'Mended Traveller’s Greatcoat' },
+    { id: 'eq_viv_compass_rod', price: 130, owner: 'vivian', name: 'Refracted Brass Caliper' },
+    { id: 'eq_viv_lens', price: 140, owner: 'vivian', name: 'Cracked Horizon Lens' },
+    { id: 'eq_yu_ring', price: 125, owner: 'yu', name: 'Unmarked Silver Band' },
+    { id: 'item_tonic', price: 20, owner: '', name: 'Quiet Salt Tonic' },
+  ];
+  for (const o of offers) {
+    const ownerOk = !o.owner || o.owner === game.activeChar;
+    html += `<div>${o.name} — ${o.price} shards ${ownerOk ? '' : '(wrong character)'} <button onclick="window.__slice.buy('${o.id}',${o.price},'${o.owner}')">Buy</button></div>`;
+  }
+  html += '<h3>Use</h3>';
+  html += '<button onclick="window.__slice.useTonic()">Use Tonic (R)</button>';
+  html += '</div>';
+  return html;
+}
+
+function questsHtml(): string {
+  let html = '<div>';
+  for (const qp of gameState.quests) {
+    const def = QUEST_DEFS.find((q) => q.id === qp.id);
+    if (!def) continue;
+    html += `<div><b>${def.title}</b> [${qp.status}] — ${def.summary}</div>`;
+  }
+  html += `<div style="margin-top:8px;">Tracked: ${gameState.trackedQuestId}</div>`;
+  html += `<div>Landmarks: ${gameState.discoveredLandmarks.join(', ') || 'none'}</div>`;
+  html += `<div>Flags: ${Object.keys(gameState.flags).join(', ') || 'none'}</div>`;
+  html += `<div>Talked: ${Object.keys(gameState.talkedNpcs).join(', ') || 'none'}</div>`;
+  html += '</div>';
+  return html;
+}
+
+function characterHtml(): string {
+  const id = game.activeChar;
+  const stats = effectiveStats(id, gameState);
+  let html = '<div>';
+  html += `<div>${stats.name} — ${stats.domain}</div>`;
+  html += `<div>HP ${Math.ceil(game.playerHp)}/${stats.maxHp} · DMG ${stats.damage} · RUN ${stats.run.toFixed(1)}</div>`;
+  html += `<div>Unlocked: ${Object.entries(gameState.characters).filter(([, c]) => c.unlocked).map(([k]) => k).join(', ')}</div>`;
+  html += '<div>Switch: 1 Jon · 2 Vivian · 3 Yu</div>';
+  html += '</div>';
+  return html;
+}
+
 (document.getElementById('panel-close') as HTMLButtonElement).addEventListener('click', () => {
   panel.classList.add('hidden');
 });
 
-function beginGame(): void {
+function continueGame(): void {
+  const loaded = loadGame();
+  if (loaded) gameState = loaded;
+  // rebuild game with loaded state
+  beginGame(true);
+}
+
+function beginGame(keepState = false): void {
+  if (!keepState) {
+    gameState = defaultState();
+    deleteSave();
+  }
   started = true;
   fade.classList.add('on');
   window.setTimeout(() => {
     menu.classList.add('leaving');
     window.setTimeout(() => menu.classList.add('hidden'), 620);
     hud.classList.remove('hidden');
+    game.loadState(gameState);
     game.startGame();
     fade.classList.remove('on');
     refreshMenuRows();
@@ -217,6 +341,7 @@ function resumeGame(): void {
 }
 
 function pauseGame(): void {
+  saveGame(gameState, 0);
   game.paused = true;
   menu.classList.remove('hidden');
   menu.classList.remove('leaving');
@@ -232,7 +357,7 @@ function updateHud(force = false): void {
   if (!started) return;
   const stats = CHAR_STATS[game.activeChar];
   charName.textContent = stats.name;
-  charStats.textContent = `HP ${Math.ceil(game.playerHp)}/${game.playerMaxHp} · DMG ${stats.damage}`;
+  // (overwritten below with effective stats)
   charMode.textContent = stats.domain;
   charPortrait.textContent = stats.name[0];
   charPortrait.style.background = stats.accent;
@@ -249,6 +374,14 @@ function updateHud(force = false): void {
   } else {
     bossBar.classList.add('hidden');
   }
+
+  // Dialogue trigger
+  if (game.dialogueNpc && !dialogueOpen) { dialogueOpen = true; renderDialogue(); }
+  if (!game.dialogueNpc && dialogueOpen) { dialogueOpen = false; panel.classList.add('hidden'); }
+
+  // Update shards/xp in stats line
+  const est = effectiveStats(game.activeChar, gameState);
+  charStats.textContent = `HP ${Math.ceil(game.playerHp)}/${game.playerMaxHp} · DMG ${est.damage} · ${gameState.shards} shards · ${gameState.xp} xp`;
 
   const prompt = game.promptText;
   if (prompt) {
@@ -292,6 +425,12 @@ function frame(): void {
     updateHud();
   }
 
+  saveClock += dt;
+  if (started && !game.paused && saveClock > 15) {
+    saveClock = 0;
+    saveGame(gameState, 0);
+  }
+
   for (let i = floatersList.length - 1; i >= 0; i--) {
     const f = floatersList[i];
     f.life -= dt;
@@ -312,6 +451,12 @@ function frame(): void {
 /* ---------- input ---------- */
 
 window.addEventListener('keydown', (e) => {
+  if (started && !game.paused && !e.repeat) {
+    if (e.code === 'KeyI') { openPanel('INVENTORY', inventoryHtml()); return; }
+    if (e.code === 'KeyK') { openPanel('QUESTS', questsHtml()); return; }
+    if (e.code === 'KeyC') { openPanel('CHARACTER', characterHtml()); return; }
+    if (e.code === 'KeyR') { window.__slice.useTonic(); showToast('USED TONIC'); return; }
+  }
   if (e.code === 'Escape') {
     if (!started) return;
     if (panel.classList.contains('hidden')) {
@@ -371,6 +516,9 @@ window.addEventListener('resize', () => {
 
 /* ---------- boot ---------- */
 
+const loaded = loadGame();
+if (loaded) gameState = loaded;
+// sync active state to game later in initScene
 initScene();
 applyQuality(quality);
 refreshMenuRows();
@@ -390,10 +538,51 @@ const debugApi = {
     return quality;
   },
   setQuality: (q: Quality) => applyQuality(q),
+  save: () => saveGame(gameState, 0),
   start: () => {
     if (!started) beginGame();
   },
   setCharacter: (id: CharId) => game.setCharacter(id),
+  equip: (itemId: string) => {
+    const char = gameState.characters[game.activeChar];
+    const item = EQUIPMENT_CATALOG[itemId];
+    if (!item || item.owner !== game.activeChar) return;
+    if (!char.ownedEquipment.includes(itemId)) return;
+    char.equipped[item.slot] = itemId;
+    events.emit({ type: 'equipmentChanged', charId: game.activeChar, slot: item.slot, itemId });
+    saveGame(gameState, 0);
+  },
+  buy: (itemId: string, price: number, owner: string) => {
+    if (gameState.shards < price) return;
+    if (itemId.startsWith('item_')) {
+      gameState.shards -= price;
+      const def = SHARED_ITEM_DEFS[itemId];
+      if (def) {
+        const ex = gameState.sharedItems.find((i) => i.id === itemId);
+        if (ex) ex.quantity += 1;
+        else gameState.sharedItems.push({ id: itemId, quantity: 1 });
+      }
+      events.emit({ type: 'itemAcquired', id: itemId, qty: 1 });
+      saveGame(gameState, 0);
+      return;
+    }
+    const item = EQUIPMENT_CATALOG[itemId];
+    if (!item) return;
+    if (owner && owner !== game.activeChar) return;
+    const char = gameState.characters[item.owner];
+    if (char.ownedEquipment.includes(itemId)) return;
+    gameState.shards -= price;
+    char.ownedEquipment.push(itemId);
+    events.emit({ type: 'itemAcquired', id: itemId, qty: 1 });
+    saveGame(gameState, 0);
+  },
+  useTonic: () => {
+    const idx = gameState.sharedItems.findIndex((i) => i.id === 'item_tonic');
+    if (idx < 0 || gameState.sharedItems[idx].quantity <= 0) return;
+    gameState.sharedItems[idx].quantity -= 1;
+    if (gameState.sharedItems[idx].quantity <= 0) gameState.sharedItems.splice(idx, 1);
+    game.healPlayer(55);
+  },
   spawnBoss: () => {
     game.teleport(0, 14);
     game.spawnBoss();
@@ -425,4 +614,6 @@ declare global {
     __slice: typeof debugApi;
   }
 }
+window.addEventListener('beforeunload', () => saveGame(gameState, 0));
+
 window.__slice = debugApi;

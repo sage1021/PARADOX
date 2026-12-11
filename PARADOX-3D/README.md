@@ -65,7 +65,33 @@ water colour and the rift light all change. A toast names each new phase.
 
 WASD move · Shift run · right-drag orbit · wheel zoom · LMB or J attack · Space
 dodge · Q ability · E talk to a villager or touch the rift · 1 2 3 switch
-character · Esc menu.
+character · I inventory and shop · K quests · C character · R use tonic · Esc menu.
+
+## Core systems (Prompt 10)
+
+The 3D build now carries the first connected gameplay layer on top of the slice.
+
+- **State.** A versioned `GameState` (characters, equipment, shared items, shards,
+  XP, quests, flags, discoveries) replaces scattered locals. Each character keeps
+  its own equipment; switching characters never transfers gear.
+- **Equipment and stats.** Equipment bonuses change damage, HP, speed and cooldown.
+  The HUD shows effective damage. Items are character-bound.
+- **Inventory and shop.** `I` opens inventory: shared items, owned equipment,
+  equip buttons and a small shop. Purchases update shards and inventory.
+- **Quests.** `K` opens the quest journal. Quests progress from real play:
+  touching the rift, defeating the Warden, visiting the camp, talking to all six
+  villagers, discovering the oasis and the rift.
+- **Dialogue.** Talking to a villager opens a dialogue panel with their lines.
+- **Save and load.** Progress saves to local storage every 15 s, on pause and on
+  unload. The menu shows CONTINUE when a save exists. Load validates and merges
+  missing fields.
+- **Events.** An event bus lets systems react without direct calls.
+- **Discovery.** Walking near the oasis or the rift records a landmark and grants
+  a small reward.
+
+Systems still missing in 3D: dungeons/interiors, multiple regions, full dialogue
+ trees, merchants with stock, world map, settings persistence, audio. See
+ EVALUATION.md.
 
 ## Scope limits
 
