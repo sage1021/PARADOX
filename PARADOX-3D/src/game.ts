@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { applyEnvironment, terrainHeight, WATER_LEVEL, RIFT, OASIS, World, QualitySettings, Obstacle } from './world';
+import { applyEnvironment, DayPhase, DAY_PHASES, terrainHeight, WATER_LEVEL, RIFT, OASIS, World, QualitySettings, Obstacle } from './world';
+import { buildCamp, Villager, VILLAGER_SPECS } from './npcs';
 import {
   animateCharacter,
   animateEnemy,
@@ -130,6 +131,9 @@ export class SliceGame {
 
   private displayChars: CharacterRig[] = [];
   private obstacleList: Obstacle[];
+  private villagers: Villager[] = [];
+  phase: DayPhase = 'day';
+  private phaseClock = 0;
 
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, world: World, quality: QualitySettings, callbacks: GameCallbacks) {
     this.scene = scene;
@@ -149,6 +153,10 @@ export class SliceGame {
     this.scene.add(this.playerGroup);
 
     this.buildMenuCharacters();
+
+    buildCamp(this.scene);
+    this.villagers = VILLAGER_SPECS.map((spec, i) => new Villager(spec, this.scene, this.phase, i));
+    this.world.setPhase(this.phase);
   }
 
   /* ---------- menu ---------- */
@@ -177,9 +185,10 @@ export class SliceGame {
   }
 
   private spawnStarterEnemies(): void {
-    this.spawn('drone', 8, 4);
-    this.spawn('drone', -7, 9);
-    this.spawn('hunter', 12, 14);
+    // Keep the camp clear: these stand in the open east of the waystone.
+    this.spawn('drone', 14, 4);
+    this.spawn('drone', 11, 15);
+    this.spawn('hunter', 18, 10);
   }
 
   /* ---------- input ---------- */
@@ -325,9 +334,49 @@ export class SliceGame {
 
   interact(): void {
     if (this.mode !== 'play') return;
+    const villager = this.nearVillager();
+    if (villager) {
+      villager.faceTowards(this.playerGroup.position);
+      this.callbacks.onToast(villager.spec.name + '\n' + villager.spec.line);
+      return;
+    }
     const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
     if (d > 7 || this.riftActive) return;
     this.spawnBoss();
+  }
+
+  private nearVillager(): Villager | null {
+    let best: Villager | null = null;
+    let bestDist = 2.9;
+    for (const v of this.villagers) {
+      const d = Math.hypot(v.position.x - this.pos.x, v.position.z - this.pos.z);
+      if (d < bestDist) {
+        best = v;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  private setPhase(phase: DayPhase): void {
+    this.phase = phase;
+    this.world.setPhase(phase);
+    this.villagers.forEach((v) => v.setPhase(phase));
+    const notes: Record<DayPhase, string> = {
+      dawn: 'DAWN\nTHE CAMP WAKES',
+      day: 'DAY\nWORK IN THE REACH',
+      dusk: 'DUSK\nTHE LAMPS ARE LIT',
+      night: 'NIGHT\nTHE WARDEN STIRS',
+    };
+    this.callbacks.onToast(notes[phase]);
+  }
+
+  private updateDay(dt: number): void {
+    this.phaseClock += dt;
+    if (this.phaseClock < 120) return;
+    this.phaseClock = 0;
+    const next = DAY_PHASES[(DAY_PHASES.indexOf(this.phase) + 1) % DAY_PHASES.length];
+    this.setPhase(next);
   }
 
   spawnBoss(): void {
@@ -417,6 +466,18 @@ export class SliceGame {
       return;
     }
     if (this.paused) return;
+
+    this.updateDay(dt);
+    let nearest = -1;
+    let nearestDist = 10;
+    this.villagers.forEach((v, i) => {
+      const d = Math.hypot(v.position.x - this.pos.x, v.position.z - this.pos.z);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearest = i;
+      }
+    });
+    this.villagers.forEach((v, i) => v.update(dt, time, this.playerGroup.position, i === nearest));
 
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.attackTimer = Math.max(0, this.attackTimer - dt);
@@ -770,6 +831,8 @@ export class SliceGame {
 
   get promptText(): string | null {
     if (this.mode !== 'play') return null;
+    const villager = this.nearVillager();
+    if (villager) return 'E — TALK TO ' + villager.spec.name.toUpperCase();
     const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
     if (d < 7 && !this.riftActive) return 'E — TOUCH THE BURIED MERIDIAN RIFT';
     if (this.riftActive) return 'THE WARDEN HOLDS THE RIFT';
@@ -803,5 +866,15 @@ export class SliceGame {
 
   get drawInfo(): { enemies: number; active: string } {
     return { enemies: this.enemies.filter((e) => e.state !== 'dead').length, active: this.active };
+  }
+
+  get villagerInfo(): Array<{ name: string; activity: string; x: number; z: number; moving: boolean }> {
+    return this.villagers.map((v) => ({
+      name: v.spec.name,
+      activity: v.activity,
+      x: Math.round(v.position.x * 100) / 100,
+      z: Math.round(v.position.z * 100) / 100,
+      moving: v.isMoving,
+    }));
   }
 }

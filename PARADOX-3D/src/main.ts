@@ -172,7 +172,8 @@ function updateMenuPreview(): void {
 
 const controlsText = `
   <b>WASD</b> move · <b>SHIFT</b> run · <b>MOUSE RIGHT DRAG</b> orbit · <b>WHEEL</b> zoom<br>
-  <b>LMB / J</b> attack · <b>SPACE</b> dodge · <b>Q</b> ability · <b>E</b> touch the rift<br>
+  <b>LMB / J</b> attack · <b>SPACE</b> dodge · <b>Q</b> ability<br>
+  <b>E</b> talk to a villager, or touch the rift at the arena<br>
   <b>1 2 3</b> switch Jon, Vivian, Yu · <b>ESC</b> pause
 `;
 
@@ -414,6 +415,8 @@ const debugApi = {
     updateMs: Math.round(updateMs * 100) / 100,
     renderMs: Math.round(renderMs * 100) / 100,
     position: game.position.toArray().map((n) => Math.round(n * 100) / 100),
+    phase: game.phase,
+    villagers: game.villagerInfo,
   }),
 };
 

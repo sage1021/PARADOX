@@ -14,6 +14,100 @@ export interface QualitySettings {
   palmDetail: boolean;
 }
 
+export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
+
+export const DAY_PHASES: DayPhase[] = ['dawn', 'day', 'dusk', 'night'];
+
+interface PhaseLook {
+  sunColor: number;
+  sunIntensity: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemiIntensity: number;
+  ambientColor: number;
+  ambientIntensity: number;
+  fog: number;
+  fogNear: number;
+  fogFar: number;
+  background: number;
+  waterHigh: number;
+  waterLow: number;
+  waterDeep: number;
+  riftBoost: number;
+}
+
+/** Light for each part of the day. The camp schedule follows the same phases. */
+export const PHASE_LOOKS: Record<DayPhase, PhaseLook> = {
+  dawn: {
+    sunColor: 0xffd2a8,
+    sunIntensity: 1.15,
+    hemiSky: 0xffdcc4,
+    hemiGround: 0x7a6450,
+    hemiIntensity: 1.15,
+    ambientColor: 0x9a8b82,
+    ambientIntensity: 0.5,
+    fog: 0xe0c5a4,
+    fogNear: 44,
+    fogFar: 150,
+    background: 0.85,
+    waterHigh: 0x8ba6b8,
+    waterLow: 0xf0d2a8,
+    waterDeep: 0x14302f,
+    riftBoost: 1,
+  },
+  day: {
+    sunColor: 0xfff2d6,
+    sunIntensity: 2.05,
+    hemiSky: 0xe8f1ff,
+    hemiGround: 0x9a886a,
+    hemiIntensity: 1.6,
+    ambientColor: 0xa89c90,
+    ambientIntensity: 0.6,
+    fog: 0xe4d6b8,
+    fogNear: 60,
+    fogFar: 210,
+    background: 1,
+    waterHigh: 0x86b6cf,
+    waterLow: 0xeadcb8,
+    waterDeep: 0x0d3330,
+    riftBoost: 0.7,
+  },
+  dusk: {
+    sunColor: 0xffe2b4,
+    sunIntensity: 1.95,
+    hemiSky: 0xffe8c8,
+    hemiGround: 0x8a7452,
+    hemiIntensity: 1.45,
+    ambientColor: 0x9a8f85,
+    ambientIntensity: 0.55,
+    fog: 0xd9b98c,
+    fogNear: 64,
+    fogFar: 215,
+    background: 1,
+    waterHigh: 0x6f93ad,
+    waterLow: 0xd8c39c,
+    waterDeep: 0x0d3330,
+    riftBoost: 1.2,
+  },
+  night: {
+    sunColor: 0x9fb6d8,
+    sunIntensity: 0.4,
+    hemiSky: 0x33445f,
+    hemiGround: 0x1e1c1a,
+    hemiIntensity: 0.55,
+    ambientColor: 0x3a465c,
+    ambientIntensity: 0.4,
+    fog: 0x28313f,
+    fogNear: 26,
+    fogFar: 95,
+    background: 0.22,
+    waterHigh: 0x22384c,
+    waterLow: 0x2e4055,
+    waterDeep: 0x06171a,
+    riftBoost: 2.2,
+  },
+};
+
 export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
   low: {
     label: 'LOW',
@@ -130,6 +224,8 @@ export interface World {
   rocks: THREE.InstancedMesh;
   palms: Palm[];
   obstacles: Obstacle[];
+  phase: DayPhase;
+  setPhase(p: DayPhase): void;
   applyQuality(q: QualitySettings): void;
   update(t: number, camera: THREE.Camera): void;
   setRiftActive(active: boolean): void;
@@ -327,6 +423,7 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
 
   const ambient = new THREE.AmbientLight(0x9a8f85, 0.55);
   scene.add(ambient);
+  scene.backgroundIntensity = 1;
 
   // Cool fill from behind the camera keeps characters readable on dark ground.
   const fill = new THREE.DirectionalLight(0xa9c8ff, 0.95);
@@ -345,7 +442,7 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
   const sand = new THREE.Color(0xd2b489);
   const sandLight = new THREE.Color(0xe8d3aa);
   const sandDark = new THREE.Color(0xa88f68);
-  const grassTint = new THREE.Color(0x91905f);
+  const grassTint = new THREE.Color(0xa39a6b);
   const c = new THREE.Color();
   for (let i = 0; i < tpos.count; i++) {
     const x = tpos.getX(i);
@@ -356,7 +453,7 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
     c.copy(sandDark).lerp(sand, Math.min(1, 0.35 + m * 0.9));
     c.lerp(sandLight, Math.max(0, (h - 1.4) / 9) * 0.7);
     const oasis = Math.exp(-((x - OASIS.x) ** 2 + (z - OASIS.z) ** 2) / (2 * 12 * 12));
-    c.lerp(grassTint, oasis * 0.45);
+    c.lerp(grassTint, oasis * 0.2);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -624,11 +721,23 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
     scene.add(cliff);
   }
 
+  let phase: DayPhase = 'dusk';
+  let look = PHASE_LOOKS[phase];
+  let lastT = 0;
+  const tmpColor = new THREE.Color();
+
   const world: World = {
     scene,
     sun,
     hemi,
     water,
+    get phase() {
+      return phase;
+    },
+    setPhase(p: DayPhase) {
+      phase = p;
+      look = PHASE_LOOKS[p];
+    },
     rift,
     riftRune,
     riftLight,
@@ -662,7 +771,27 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
           child.position.y += Math.sin(t * 1.6 + child.position.x) * 0.0016;
         }
       });
-      riftLight.intensity = 5 + Math.sin(t * 2.4) * 1.4;
+      // Ease the light toward the current part of the day. Time based, so the
+      // change has the same speed on a fast and a slow machine.
+      const dt = Math.min(0.1, Math.max(0, t - lastT));
+      lastT = t;
+      const k = 1 - Math.exp(-dt * 1.4);
+      sun.color.lerp(tmpColor.set(look.sunColor), k);
+      sun.intensity += (look.sunIntensity - sun.intensity) * k;
+      hemi.color.lerp(tmpColor.set(look.hemiSky), k);
+      hemi.groundColor.lerp(tmpColor.set(look.hemiGround), k);
+      hemi.intensity += (look.hemiIntensity - hemi.intensity) * k;
+      ambient.color.lerp(tmpColor.set(look.ambientColor), k);
+      ambient.intensity += (look.ambientIntensity - ambient.intensity) * k;
+      (scene.fog as THREE.Fog).color.lerp(tmpColor.set(look.fog), k);
+      (scene.fog as THREE.Fog).near += (look.fogNear - (scene.fog as THREE.Fog).near) * k;
+      (scene.fog as THREE.Fog).far += (look.fogFar - (scene.fog as THREE.Fog).far) * k;
+      scene.backgroundIntensity += (look.background - scene.backgroundIntensity) * k;
+      waterUniforms.uSkyHigh.value.lerp(tmpColor.set(look.waterHigh), k);
+      waterUniforms.uSkyLow.value.lerp(tmpColor.set(look.waterLow), k);
+      waterUniforms.uDeep.value.lerp(tmpColor.set(look.waterDeep), k);
+
+      riftLight.intensity = (5 + Math.sin(t * 2.4) * 1.4) * look.riftBoost;
       waterUniforms.uTime.value = t;
       water.position.y = waterLevel + Math.sin(t * 0.9) * 0.015;
       palms.forEach((p) => {

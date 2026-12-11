@@ -31,6 +31,21 @@ Build: `npm run build` (runs `tsc --noEmit` then Vite).
   grass count, rock count and palm level of detail. FPS and triangle count show in
   the HUD.
 
+## The camp and the day
+
+A camp sits by the oasis: a well, a provision stall, a forge, a brazier, crates,
+two lamps and a herb bed. Six villagers live there: **Pell** the cart hand,
+**Nessa Vale** the provisioner, **Brann Ost** the blacksmith, **Ilsa Renn** the
+herb keeper, **Sada** the lamp lighter and **Jun** the camp child.
+
+- Each villager follows a schedule for dawn, day, dusk and night. They walk to
+their work spot, work there and take small steps around it. At night they gather
+by the fire.
+- A bubble above the head shows what the villager is doing. Walk close and press
+**E** to talk.
+- The light moves through the same four phases (120 s each). Sun, sky, fog,
+water colour and the rift light all change. A toast names each new phase.
+
 ## Fixes in this pass
 
 - **Faces.** Heads are now rounded with a jaw, nose, ears, eyes with pupils, brows
@@ -49,14 +64,17 @@ Build: `npm run build` (runs `tsc --noEmit` then Vite).
 ## Controls
 
 WASD move · Shift run · right-drag orbit · wheel zoom · LMB or J attack · Space
-dodge · Q ability · E touch the rift · 1 2 3 switch character · Esc menu.
+dodge · Q ability · E talk to a villager or touch the rift · 1 2 3 switch
+character · Esc menu.
 
 ## Scope limits
 
 - Meshes are built from primitives in code. There are no model or texture files and
   no skeletal animation yet.
-- One region, three characters, two enemies and one boss. No save, quests, dialogue,
-  shops, dungeons or NPC population in this build.
+- One region, three characters, two enemies and one boss. No save, quests,
+  dialogue trees, shops or dungeons in this build. Villagers have one line each.
+- Villagers walk straight to their spot. There is no navigation mesh, no crowd
+  avoidance and no reaction to enemies.
 - The 2D harness is separate. Nothing is shared with `../PARADOX/` at runtime.
 
 See `EVALUATION.md` for screenshots, measurements, limits and the plan.

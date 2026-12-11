@@ -7,78 +7,104 @@ content. It is not the target presentation.
 
 ---
 
-## 1. What this pass fixed
+## 1. What this pass added
 
-| Problem from the last review | Change |
+### The camp
+
+A camp by the oasis: a stone well, a provision stall with a tarp, a forge with live
+coals, a brazier, crates, two lamp posts and a herb bed.
+
+Six villagers live there. Each one walks to a work spot, works, takes small steps
+around it and repeats. One bubble shows the activity of the nearest villager. Press
+**E** near a villager to talk. Lines are one each.
+
+| Villager | Role | Day work | Night work |
+| --- | --- | --- | --- |
+| Pell | Cart hand | hauling water | resting by the fire |
+| Nessa Vale | Provisioner | calling out prices | counting the day |
+| Brann Ost | Blacksmith | working the anvil | sitting by the fire |
+| Ilsa Renn | Herb keeper | pounding saltwort | warming her hands |
+| Sada | Lamp lighter | trimming the square lamps | sitting by a lamp |
+| Jun | Camp child | chasing dust devils | nodding off by the fire |
+
+### The day
+
+The light moves through dawn, day, dusk and night, 120 s each. Sun colour and
+strength, hemisphere light, ambient, fog colour and distance, sky brightness, water
+colour and the rift strength all follow the phase. A toast names each new phase. The
+villagers change spot and activity at the same moment.
+
+### Boss fight test
+
+Played to a kill in the cloud browser, then checked the reset.
+
+| Check | Result |
 | --- | --- |
-| Blank faces | Rounded skull, jaw, nose, ears, eyes with pupils, brows, mouth. Hair is a cap with a curved fringe, so the face stays clear. Yu keeps a mask with glowing slits. |
-| Blocky models | Capsule limbs with hands and boots, shoulder and collar shapes, smooth-shaded cloth. Armour stays faceted on purpose. |
-| Flat metal | A pre-filtered sky map (PMREM) now lights metal: drone shell, orbit ring, hunter blade, pendant. Only metal materials get the map, so the cost stays low. |
-| Flat water | New water shader: moving waves, fresnel sky reflection, sun glints, foam edge, deeper colour in the middle. The oasis basin is deeper, so it is a real pond. |
-| Water you cannot touch | The player wades at the water surface inside the oasis. |
-| Dark menu | The overlay is a light scrim on the left only. The camera sits at eye level on the sun side, so the characters are lit and the sky shows. |
-| Characters over the menu text | The camera aims left of the group in screen space, so the group sits in the right third. |
+| Boss health falls per hit | 434 → 347 → 260 → 173 → 86 → 0 |
+| Player survives the fight | Yes, 100 of 150 HP left |
+| Death pose | Body falls on its side and sinks |
+| HUD after death | Boss bar hides; toast reads "ANOMALY STABILISED / WARDEN RETURNED TO THE RECORD" |
+| Rift after death | Back to "E — TOUCH THE BURIED MERIDIAN RIFT" |
+| Press E at the rift | New Warden at 460 of 460 HP, phase 1 |
+| Corpse cleanup | Dead enemy is removed after about 3 s |
 
 ## 2. Screenshots
 
 | | |
 | --- | --- |
 | ![3D menu](qa/menu-3d.png) | ![Gameplay](qa/game-3d.png) |
-| Title menu: eye-level camera, lit characters, working options | Third-person exploration in Ash-Silt Reach |
+| Title menu: eye-level camera, lit characters | Third-person exploration in Ash-Silt Reach |
+| ![Camp](qa/camp-3d.png) | ![Camp at night](qa/camp-night-3d.png) |
+| The camp by day: six villagers, one activity bubble | Night: the camp gathers at the fire |
 | ![Jon](qa/char-3d-jon.png) | ![Vivian](qa/char-3d-vivian.png) |
-| Jon Lee Han — navy coat, ivory placket, coral scarf | Vivian Smith — teal trench, auburn hair, compass rod |
+| Jon Lee Han | Vivian Smith |
 | ![Yu](qa/char-3d-yu.png) | ![Boss](qa/boss-3d.png) |
-| Yu Van Goh — charcoal drape, mask with lit slits | Sand-Bound Warden — armour, halo, crown, spear, rift arena |
+| Yu Van Goh | Sand-Bound Warden |
 | ![Drone](qa/enemy-drone-3d.png) | ![Hunter](qa/enemy-hunter-3d.png) |
-| Vector drone — metal shell, lens, orbit ring | Hunter stalker — hood, cowl, mask, long blade |
-| ![Water](qa/water-3d.png) | ![Combat](qa/combat-3d.png) |
-| Oasis: waves, foam edge, wading player | Combat: telegraph rings, damage numbers, boss bar |
+| Vector drone | Hunter stalker |
+| ![Water](qa/water-3d.png) | ![Boss phase 2](qa/boss-defeat-3d.png) |
+| Oasis: waves, foam, wading player | Warden in phase 2 |
 
 ## 3. Performance
 
-Measured in the cloud browser at 1280 × 720, after warm-up, with three enemies in
-the scene. Numbers come from `window.__slice.state()`.
+Measured in the cloud browser at 1280 × 720, after warm-up, three enemies and the
+full camp.
 
-| Setting | Pixel ratio | Shadows | Triangles | Draw calls | FPS |
-| --- | --- | --- | --- | --- | --- |
-| Low | 1.0 | off | 35.6k | 85 | 5.6 |
-| Medium | 1.2 | 1024 map | 36.7k | 85 | 3.8–13.7 |
-| High | 1.5 | 2048 map | 36.6k | 85 | 4.7 |
-| Menu (medium) | 1.2 | 1024 map | 42.5k | 133 | 4.5 |
+| Scene | Triangles | Draw calls | FPS |
+| --- | --- | --- | --- |
+| Day, at the camp | 43.2k | 145 | 4.4 |
+| Night, at the camp | 49.6k | 187 | 4.1 |
+| Day, open desert (before the camp) | 36.7k | 85 | 3.8–17 |
 
-Other numbers:
+- Per-frame JavaScript: 0.1–0.25 ms. Render submit 2–3 ms.
+- Villagers add about 15 meshes each. The camp adds about 30 meshes and two point
+  lights.
 
-- Per-frame JavaScript: update 0.1–0.25 ms, render submit 2–3 ms.
-- Model triangles: player about 2.4k, drone about 300, warden about 700.
-- The FPS range is wide because the cloud browser renders WebGL in software and
-  throttles when the tab is not focused. The same scene measured 3.8 and 13.7 FPS
-  minutes apart. Treat these numbers as "the scene is light on the CPU" and nothing
-  more.
-
-**Honest limit:** this environment cannot tell you the frame rate on a real low-end
-PC or phone. A local benchmark on the target devices is still needed.
+**Honest limit:** the cloud browser draws WebGL in software, so these FPS numbers say
+nothing about real hardware. The same scene measured 3.8 and 17 FPS minutes apart.
+A benchmark on the target low-end devices is still needed.
 
 ## 4. Limits of the build
 
-- **No authored assets.** All meshes are primitives in code. No textures, normal
-  maps or skeletal clips. Animation is procedural.
-- **Placeholder art quality.** Faces and bodies read now, but they are still simple.
-  The hunter is a hooded cone at distance.
+- **No authored assets.** All meshes are primitives in code. Animation is procedural.
+- **Simple people.** One line each, no dialogue tree, no quests, no trade. Villagers
+  walk straight to their spot: no navigation mesh, no crowd avoidance, no reaction to
+  enemies or to the player's weapon.
 - **One region.** No streaming, no second biome, no interiors, no dungeons.
-- **No game systems in 3D yet.** No save, inventory, quests, dialogue, shops, NPC
-  population or progression. The 2D harness holds those rules.
-- **Collision is circles and a height field.** No slopes blocking movement, no jump,
-  no navigation mesh.
-- **Menu camera** is fixed to one orbit. It does not react to the chosen character.
+- **No game systems in 3D yet.** No save, inventory, quests, shops or progression.
+- **Day cycle is visual only.** It drives light and schedules. It does not gate
+  content, spawn enemies or change the shops.
+- **Collision is circles and a height field.** No jump, no slopes that block movement.
 
 ## 5. Plan
 
-1. Move the rules and content that the 2D harness proves into this build: save,
-   inventory, dialogue, NPC schedules, quests.
-2. Replace primitive characters with authored models and skeletal clips, one
+1. Move the rules that the 2D harness proves into this build: save, inventory,
+   dialogue, quests.
+2. Give villagers a dialogue tree and a trade, then let enemies react to them.
+3. Replace primitive characters with authored models and skeletal clips, one
    character and one boss first, then compare.
-3. Add the remaining regions and enemy types.
-4. Benchmark on real low-end hardware before art lock.
+4. Add the remaining regions and enemy types.
+5. Benchmark on real low-end hardware before art lock.
 
-The 2D harness stays until the 3D build covers the same systems. It is the fast
-place to test a rule change.
+The 2D harness stays until the 3D build covers the same systems. It is the fast place
+to test a rule change.

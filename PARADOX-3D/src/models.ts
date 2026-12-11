@@ -405,6 +405,121 @@ export function animateCharacter(rig: CharacterRig, pose: CharacterPose): void {
   }
 }
 
+/* ---------------- villagers ---------------- */
+
+export interface VillagerLook {
+  skin: number;
+  hair: number;
+  coat: number;
+  accent: number;
+  trousers: number;
+  hairStyle?: 'short' | 'long' | 'tied';
+  height?: number;
+  build?: number;
+}
+
+/** Light body for the camp. Fewer meshes than a hero, so a crowd stays cheap. */
+function villagerHead(skin: number, hair: number, style: 'short' | 'long' | 'tied'): THREE.Group {
+  const head = new THREE.Group();
+  const skinMat = mat(skin, { roughness: 0.72, flatShading: false });
+  const hairMat = mat(hair, { roughness: 0.9, flatShading: false });
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
+  skull.scale.set(0.94, 1.04, 0.97);
+  skull.castShadow = true;
+  head.add(skull);
+
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.52), hairMat);
+  head.add(cap);
+  const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.161, 14, 8, Math.PI * 0.18, Math.PI * 0.64, 0, Math.PI * 0.4), hairMat);
+  head.add(fringe);
+
+  if (style === 'long') {
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), hairMat);
+    back.scale.set(0.95, 1.35, 0.75);
+    back.position.set(0, -0.09, -0.05);
+    head.add(back);
+  } else if (style === 'tied') {
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hairMat);
+    bun.position.set(0, 0.1, -0.12);
+    head.add(bun);
+  }
+
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.3 });
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), eyeMat);
+    eye.position.set(s * 0.05, 0.018, 0.132);
+    eye.scale.set(1, 1, 0.5);
+    head.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), skinMat);
+  nose.position.set(0, -0.012, 0.14);
+  head.add(nose);
+
+  return head;
+}
+
+export function buildVillager(look: VillagerLook): CharacterRig {
+  const height = look.height ?? 1;
+  const build = look.build ?? 1;
+
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const hips = new THREE.Group();
+  hips.position.y = 0.9 * height;
+  body.add(hips);
+
+  const coatMat = mat(look.coat, { roughness: 0.86, flatShading: false });
+  const accentMat = mat(look.accent, { roughness: 0.8, flatShading: false });
+  const trouserMat = mat(look.trousers, { roughness: 0.88, flatShading: false });
+
+  const torso = new THREE.Group();
+  hips.add(torso);
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * build, 0.17 * build, 0.54 * height, 10), coatMat);
+  chest.position.y = 0.3 * height;
+  chest.castShadow = true;
+  torso.add(chest);
+
+  const apron = box(0.24 * build, 0.34 * height, 0.025, accentMat, 0.16 * height, 0.185);
+  torso.add(apron);
+  const belt = box(0.38 * build, 0.05, 0.26 * build, mat(0x2a2622), 0.02, 0);
+  torso.add(belt);
+
+  const armL = limb(coatMat, 0.54 * height, 0.062, { color: look.skin, radius: 0.045 });
+  armL.position.set(-0.21 * build, 0.54 * height, 0);
+  torso.add(armL);
+  const armR = limb(coatMat, 0.54 * height, 0.062, { color: look.skin, radius: 0.045 });
+  armR.position.set(0.21 * build, 0.54 * height, 0);
+  torso.add(armR);
+
+  const legL = limb(trouserMat, 0.84 * height, 0.085);
+  legL.position.set(-0.11 * build, 0, 0);
+  hips.add(legL);
+  const legR = limb(trouserMat, 0.84 * height, 0.085);
+  legR.position.set(0.11 * build, 0, 0);
+  hips.add(legR);
+
+  const head = villagerHead(look.skin, look.hair, look.hairStyle ?? 'short');
+  head.position.y = 0.72 * height;
+  torso.add(head);
+
+  return {
+    id: 'jon',
+    root,
+    body,
+    hips,
+    torso,
+    head,
+    armL,
+    armR,
+    legL,
+    legR,
+    weapon: new THREE.Group(),
+    accent: new THREE.Color(look.accent),
+  };
+}
+
 /* ---------------- enemies ---------------- */
 
 export type EnemyKind = 'drone' | 'hunter' | 'warden';
