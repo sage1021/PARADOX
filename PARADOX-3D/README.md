@@ -1,7 +1,9 @@
-# PARADOX — 3D vertical slice (experiment)
+# PARADOX — 3D build
 
-A separate 3D experiment for PARADOX. It does **not** replace or modify the playable
-web build in `../PARADOX/`. The 2D/2.5D build stays the production version.
+PARADOX is a 3D game. This folder holds the game build: Three.js, TypeScript and Vite.
+
+The 2D build in `../PARADOX/` is a **test harness**. It is fast to change and it checks
+rules, content and numbers. It is not the game.
 
 ## Run
 
@@ -13,23 +15,36 @@ npm run dev
 
 Build: `npm run build` (runs `tsc --noEmit` then Vite).
 
-## What is in the slice
+## What is in the build
 
 - One region: **Ash-Silt Reach** (desert). Rolling terrain with an oasis, palms,
   rocks, ruins, grass and a distant cliff ring. Dusk lighting, fog, sun shadows.
-- Three playable characters rebuilt as 3D models: **Jon Lee Han**, **Vivian Smith**,
-  **Yu Van Goh**. Distinct palettes and silhouettes, procedural idle, walk, run,
-  attack, dodge and hit poses.
+- Three playable characters: **Jon Lee Han**, **Vivian Smith**, **Yu Van Goh**.
+  Distinct palettes and silhouettes. Idle, walk, run, attack, dodge and hit poses.
 - Two enemies and one boss: **Vector drone** (ordinary), **Hunter stalker**
   (advanced), **Sand-Bound Warden** (elite, two phases).
-- Combat: movement, enemy detection and pursuit, basic attacks, dodge, damage
-  reactions, telegraphs, third-person camera with orbit and zoom.
-- 3D title menu: the camera drifts around the oasis while the three characters
-  stand at the water. Working options for Enter, Character, Graphics, Controls and
-  Credits.
+- Combat: movement, enemy pursuit, attacks, dodge, damage reactions, telegraphs,
+  third-person camera with orbit and zoom.
+- 3D title menu: the camera drifts at the oasis while the three characters stand at
+  the water. Working options for Enter, Character, Graphics, Controls and Credits.
 - Quality tiers (low, medium, high) change pixel ratio, shadows, shadow map size,
   grass count, rock count and palm level of detail. FPS and triangle count show in
   the HUD.
+
+## Fixes in this pass
+
+- **Faces.** Heads are now rounded with a jaw, nose, ears, eyes with pupils, brows
+  and a mouth. The hair is a cap with a curved fringe, so the face is not covered.
+- **Blocky bodies.** Limbs are capsules with hands and boots. Torsos have shoulders
+  and a collar. Cloth is smooth shaded. Armour stays faceted on purpose.
+- **Flat metal.** A pre-filtered sky map now lights metal parts: drone shell, orbit
+  ring, hunter blade, pendant. Only metal gets the map, so weak GPUs stay fast.
+- **Flat water.** The oasis uses its own shader: moving waves, a fresnel sky
+  reflection, sun glints, a foam edge and a deeper colour in the middle. The basin
+  is deeper, so the oasis is a real pond.
+- **Water contact.** The player wades at the water surface inside the oasis.
+- **Dark menu.** The menu overlay is a light scrim on the left only. The camera sits
+  at eye level on the sun side, so the characters are lit and the sky shows.
 
 ## Controls
 
@@ -38,12 +53,10 @@ dodge · Q ability · E touch the rift · 1 2 3 switch character · Esc menu.
 
 ## Scope limits
 
-- Meshes are built from primitives in code. There are no authored model or texture
-  files, no skeletal animation and no environment map.
-- Only one region, three characters, two enemies and one boss. No save, quests,
-  dialogue, shops, dungeons or NPC population.
-- The experiment runs beside the production project. Nothing is shared with
-  `../PARADOX/` at runtime.
+- Meshes are built from primitives in code. There are no model or texture files and
+  no skeletal animation yet.
+- One region, three characters, two enemies and one boss. No save, quests, dialogue,
+  shops, dungeons or NPC population in this build.
+- The 2D harness is separate. Nothing is shared with `../PARADOX/` at runtime.
 
-See `EVALUATION.md` for screenshots, comparison, performance numbers, limitations
-and the recommendation.
+See `EVALUATION.md` for screenshots, measurements, limits and the plan.

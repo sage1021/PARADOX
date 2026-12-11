@@ -94,12 +94,15 @@ export function terrainHeight(x: number, z: number): number {
   const dunes = fbm(x * 0.021 + 8.3, z * 0.021 - 4.1) * 8.5;
   const ripples = noise(x * 0.11, z * 0.11) * 0.55;
   const ridges = Math.sin((x + z) * 0.045) * 1.1;
-  const oasisDip = 3.4 * Math.exp(-((x - OASIS.x) ** 2 + (z - OASIS.z) ** 2) / (2 * 9 * 9));
+  const oasisDip = 5.4 * Math.exp(-((x - OASIS.x) ** 2 + (z - OASIS.z) ** 2) / (2 * 10 * 10));
   const rim = Math.max(0, Math.hypot(x, z) - 74) * 0.42;
   const arenaBlend = smooth(Math.min(1, Math.max(0, (Math.hypot(x, z) - 18) / 22)));
   const wild = dunes + ripples + ridges + rim;
   return wild * arenaBlend - oasisDip + 0.6;
 }
+
+/** Surface height of the oasis water. */
+export const WATER_LEVEL = terrainHeight(OASIS.x, OASIS.z) + 0.95;
 
 export interface Obstacle {
   x: number;
@@ -143,22 +146,91 @@ function makeRng(seed: number): () => number {
   };
 }
 
+/** Equirectangular sky: used as the background and as the reflection source. */
 function skyTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 8;
-  c.height = 256;
+  c.width = 1024;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#43536b');
-  grad.addColorStop(0.42, '#8d8b8a');
-  grad.addColorStop(0.62, '#d4ab77');
-  grad.addColorStop(0.78, '#e8c795');
-  grad.addColorStop(1, '#c59a63');
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#5c81a8');
+  grad.addColorStop(0.3, '#96a9bb');
+  grad.addColorStop(0.45, '#cbbfa6');
+  grad.addColorStop(0.5, '#f2d5a4');
+  grad.addColorStop(0.56, '#e2c296');
+  grad.addColorStop(0.76, '#b1906a');
+  grad.addColorStop(1, '#7d6244');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 8, 256);
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // sun glow above the horizon
+  const sx = 762;
+  const sy = 208;
+  const glow = ctx.createRadialGradient(sx, sy, 6, sx, sy, 300);
+  glow.addColorStop(0, 'rgba(255,248,220,0.98)');
+  glow.addColorStop(0.08, 'rgba(255,232,186,0.72)');
+  glow.addColorStop(0.35, 'rgba(255,208,152,0.24)');
+  glow.addColorStop(1, 'rgba(255,200,150,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // thin cloud bands for reflections and depth
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 26; i++) {
+    const y = 40 + hash(i, 2) * 190;
+    const x = hash(i, 4) * 1024;
+    const w = 90 + hash(i, 6) * 240;
+    const h = 4 + hash(i, 8) * 11;
+    const band = ctx.createLinearGradient(x - w, y, x + w, y);
+    band.addColorStop(0, 'rgba(255,240,214,0)');
+    band.addColorStop(0.5, `rgba(255,242,220,${0.1 + hash(i, 9) * 0.22})`);
+    band.addColorStop(1, 'rgba(255,240,214,0)');
+    ctx.fillStyle = band;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
   return tex;
+}
+
+/**
+ * Pre-filtered environment map. Metal needs it: without one, every metal
+ * surface has only the sky light and reads as flat grey.
+ */
+let activeEnv: THREE.Texture | null = null;
+
+export function createEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromEquirectangular(skyTexture()).texture;
+  pmrem.dispose();
+  activeEnv = env;
+  return env;
+}
+
+/**
+ * Give the map only to metal parts. Applying it to every material is correct
+ * but costly on weak GPUs, and cloth does not need reflections.
+ */
+export function applyEnvironment(root: THREE.Object3D): void {
+  if (!activeEnv) return;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      const std = m as THREE.MeshStandardMaterial;
+      if (std.isMeshStandardMaterial && std.metalness >= 0.35) {
+        std.envMap = activeEnv;
+        std.envMapIntensity = 0.8;
+        std.needsUpdate = true;
+      }
+    }
+  });
 }
 
 function sunSprite(): THREE.Sprite {
@@ -236,7 +308,7 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
   scene.background = skyTexture();
   scene.fog = new THREE.Fog(0xd9b98c, quality.fogNear, quality.fogFar);
 
-  const hemi = new THREE.HemisphereLight(0xffe8c8, 0x6a5842, 1.35);
+  const hemi = new THREE.HemisphereLight(0xffe8c8, 0x8a7452, 1.45);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(0xffe2b4, 1.95);
@@ -253,8 +325,13 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
   scene.add(sun);
   scene.add(sun.target);
 
-  const ambient = new THREE.AmbientLight(0x8a8078, 0.45);
+  const ambient = new THREE.AmbientLight(0x9a8f85, 0.55);
   scene.add(ambient);
+
+  // Cool fill from behind the camera keeps characters readable on dark ground.
+  const fill = new THREE.DirectionalLight(0xa9c8ff, 0.95);
+  fill.position.set(-34, 24, 42);
+  scene.add(fill);
 
   scene.add(sunSprite());
 
@@ -292,30 +369,94 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
   scene.add(terrain);
 
   // --- oasis water ---
-  const waterLevel = terrainHeight(OASIS.x, OASIS.z) + 0.35;
-  const water = new THREE.Mesh(
-    new THREE.CircleGeometry(OASIS.r, 40),
-    new THREE.MeshStandardMaterial({
-      color: 0x63b4a7,
-      emissive: 0x16433f,
-      emissiveIntensity: 0.45,
-      roughness: 0.06,
-      metalness: 0.3,
-      transparent: true,
-      opacity: 0.8,
-    })
-  );
+  const waterLevel = WATER_LEVEL;
+  const waterUniforms = {
+    uTime: { value: 0 },
+    uDeep: { value: new THREE.Color(0x0d3330) },
+    uShallow: { value: new THREE.Color(0x3d8f84) },
+    uSky: { value: new THREE.Color(0x9db3ae) },
+    uSkyHigh: { value: new THREE.Color(0x6f93ad) },
+    uSkyLow: { value: new THREE.Color(0xd8c39c) },
+    uSunDir: { value: new THREE.Vector3(0.56, 0.7, -0.4).normalize() },
+    uSunColor: { value: new THREE.Color(0xffe7bb) },
+  };
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
+    transparent: true,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      varying vec2 vUv;
+      varying float vEdge;
+
+      void main() {
+        vec3 p = position;
+        float t = uTime;
+        float h1 = sin(p.x * 0.9 + t * 1.2) * 0.12;
+        float h2 = sin(p.y * 1.35 - t * 0.95) * 0.1;
+        float h3 = sin((p.x * 1.9 + p.y * 1.5) + t * 2.2) * 0.045;
+        p.z += h1 + h2 + h3;
+        float dx = cos(p.x * 0.9 + t * 1.2) * 0.108 + cos((p.x * 1.9 + p.y * 1.5) + t * 2.2) * 0.0855;
+        float dy = cos(p.y * 1.35 - t * 0.95) * 0.135 + cos((p.x * 1.9 + p.y * 1.5) + t * 2.2) * 0.0675;
+        vec3 n = normalize(vec3(-dx, -dy, 1.0));
+        vNormalW = normalize(mat3(modelMatrix) * n);
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vUv = uv;
+        vEdge = length(uv * 2.0 - 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uDeep;
+      uniform vec3 uShallow;
+      uniform vec3 uSky;
+      uniform vec3 uSkyHigh;
+      uniform vec3 uSkyLow;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      varying vec2 vUv;
+      varying float vEdge;
+
+      void main() {
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 detail = vec3(
+          sin(vWorldPos.x * 2.2 + uTime * 1.3) * 0.06,
+          0.0,
+          cos(vWorldPos.z * 2.6 - uTime * 1.0) * 0.06
+        );
+        vec3 N = normalize(vNormalW + detail);
+        float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.2);
+        // The basin is deepest at the middle, so the colour deepens there too.
+        float basin = 1.0 - smoothstep(0.0, 0.92, vEdge);
+        vec3 deep = mix(uShallow, uDeep, basin * 0.9);
+        vec3 base = mix(deep, uShallow, clamp(N.y * 0.9, 0.0, 1.0) * 0.5);
+        vec3 R = reflect(-V, N);
+        vec3 skyCol = mix(uSkyLow, uSkyHigh, clamp(R.y * 1.8, 0.0, 1.0));
+        vec3 col = mix(base, skyCol, 0.06 + fres * 0.38);
+        vec3 H = normalize(uSunDir + V);
+        col += uSunColor * pow(max(dot(N, H), 0.0), 60.0) * 0.9;
+        float rip = sin(vWorldPos.x * 2.6 + uTime * 1.1) * sin(vWorldPos.z * 2.2 - uTime * 0.9);
+        col += uSunColor * smoothstep(0.9, 1.0, rip) * 0.035;
+        float foam = smoothstep(0.9, 1.0, vEdge) * (0.55 + 0.45 * sin(uTime * 1.8 + vEdge * 24.0));
+        col = mix(col, vec3(0.82, 0.87, 0.8), foam * 0.32);
+        float alpha = mix(0.97, 0.82, smoothstep(0.62, 1.0, vEdge));
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(OASIS.r, 72), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(OASIS.x, waterLevel, OASIS.z);
   scene.add(water);
 
-  const bank = new THREE.Mesh(
-    new THREE.RingGeometry(OASIS.r - 0.3, OASIS.r + 1.2, 40),
-    new THREE.MeshStandardMaterial({ color: 0xa8916a, roughness: 1 })
-  );
-  bank.rotation.x = -Math.PI / 2;
-  bank.position.set(OASIS.x, waterLevel - 0.05, OASIS.z);
-  scene.add(bank);
 
   // --- rocks ---
   const rockGeo = makeRockGeometry();
@@ -522,7 +663,8 @@ export function buildWorld(quality: QualitySettings, target?: THREE.Scene): Worl
         }
       });
       riftLight.intensity = 5 + Math.sin(t * 2.4) * 1.4;
-      water.position.y = waterLevel + Math.sin(t * 0.9) * 0.02;
+      waterUniforms.uTime.value = t;
+      water.position.y = waterLevel + Math.sin(t * 0.9) * 0.015;
       palms.forEach((p) => {
         const d = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
         const wantDetail = d < 46;

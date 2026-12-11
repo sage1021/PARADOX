@@ -1,6 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
-import { buildWorld, QUALITY_SETTINGS, Quality } from './world';
+import { applyEnvironment, buildWorld, createEnvironment, QUALITY_SETTINGS, Quality } from './world';
 import { CHAR_STATS, SliceGame } from './game';
 import type { CharId } from './models';
 
@@ -84,13 +84,14 @@ function initScene(): void {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMappingExposure = 1.1;
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 400);
   camera.position.set(-10, 8, 8);
 
   world = buildWorld(settings, scene);
+  createEnvironment(renderer);
 
   game = new SliceGame(scene, camera, world, settings, {
     onToast: showToast,
@@ -103,6 +104,8 @@ function initScene(): void {
     },
     onBossChange: () => updateHud(true),
   });
+
+  applyEnvironment(scene);
 }
 
 /* ---------- menu ---------- */
@@ -174,10 +177,10 @@ const controlsText = `
 `;
 
 const creditsText = `
-  <b>3D vertical slice</b> built as a separate experiment. The 2D/2.5D web build in
-  PARADOX/ is unchanged.<br><br>
-  Engine: Three.js r180 over WebGL, TypeScript and Vite. No model files: every mesh is
-  built from primitives in code. Animations are procedural, not skeletal clips.<br><br>
+  <b>PARADOX 3D</b> is the game build. The 2D web build in PARADOX/ is a test harness
+  that stays in the repo for fast checks of rules and content.<br><br>
+  Engine: Three.js r180 over WebGL, TypeScript and Vite. No model files yet: every mesh
+  is built from primitives in code, and animations are procedural.<br><br>
   Art direction follows the design notes for the Still Quarter and Ash-Silt Reach.
 `;
 

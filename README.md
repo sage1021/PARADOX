@@ -5,6 +5,10 @@ An open-world, story-driven action RPG project developed in Unity 6.3 LTS.
 ## Project direction
 PARADOX focuses on exploration, combat, mystery, discovery, character development, hidden histories, and anomalies. The world and story are being developed incrementally. Unconfirmed story details are intentionally left open rather than treated as canon.
 
+## Playable builds
+- `PARADOX-3D/` — the 3D game build (Three.js, TypeScript, Vite). This is the game direction.
+- `PARADOX/` — a 2D test harness. It is fast to change and checks rules and content. It is not the game.
+
 ## Current repository contents
 - `docs/PARADOX_Performance_Standard_v1.0.md` — project-wide low-end performance requirements.
 - `docs/modules/PARADOX_Module8_EnemyAI_Performance_Updated.md` — Enemy AI design and implementation notes.

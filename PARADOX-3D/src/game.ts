@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { terrainHeight, RIFT, OASIS, World, QualitySettings, Obstacle } from './world';
+import { applyEnvironment, terrainHeight, WATER_LEVEL, RIFT, OASIS, World, QualitySettings, Obstacle } from './world';
 import {
   animateCharacter,
   animateEnemy,
@@ -39,6 +39,8 @@ interface Enemy {
   maxHp: number;
   damage: number;
   speed: number;
+  baseSpeed: number;
+  baseCooldown: number;
   radius: number;
   range: number;
   windupTime: number;
@@ -119,6 +121,8 @@ export class SliceGame {
   private boss: Enemy | null = null;
   riftActive = false;
 
+  private menuCamReady = false;
+
   camYaw = Math.PI * 0.15;
   camPitch = 0.24;
   camDist = 5.6;
@@ -153,7 +157,7 @@ export class SliceGame {
     const ids: CharId[] = ['jon', 'vivian', 'yu'];
     ids.forEach((id, i) => {
       const rig = buildCharacter(id);
-      rig.root.position.set(OASIS.x + (i - 1) * 1.6, 0, OASIS.z + OASIS.r - 0.6);
+      rig.root.position.set(OASIS.x + (i - 1) * 1.5, 0, OASIS.z + OASIS.r + 0.9);
       rig.root.position.y = terrainHeight(rig.root.position.x, rig.root.position.z);
       rig.root.rotation.y = Math.PI + (i - 1) * 0.18;
       this.scene.add(rig.root);
@@ -215,6 +219,7 @@ export class SliceGame {
     this.playerGroup.remove(this.playerRig.root);
     this.playerRig = buildCharacter(id);
     this.playerGroup.add(this.playerRig.root);
+    applyEnvironment(this.playerRig.root);
     this.attackCooldown = 0;
     this.attackTimer = 0;
     this.callbacks.onToast(CHAR_STATS[id].name + '\n' + CHAR_STATS[id].domain);
@@ -341,6 +346,7 @@ export class SliceGame {
     const y = terrainHeight(x, z);
     rig.root.position.set(x, y, z);
     this.scene.add(rig.root);
+    applyEnvironment(rig.root);
     const spec =
       kind === 'warden'
         ? { hp: 460, dmg: 22, speed: 2.25, radius: 1.25, range: 3.5, windup: 0.95, cd: 2.9 }
@@ -355,6 +361,8 @@ export class SliceGame {
       maxHp: spec.hp,
       damage: spec.dmg,
       speed: spec.speed,
+      baseSpeed: spec.speed,
+      baseCooldown: spec.cd,
       radius: spec.radius,
       range: spec.range,
       windupTime: spec.windup,
@@ -429,22 +437,42 @@ export class SliceGame {
   }
 
   private updateMenuCamera(time: number): void {
-    const focusZ = OASIS.z + OASIS.r - 0.6;
-    const r = 11.4 + Math.sin(time * 0.16) * 0.8;
-    const a = Math.PI * 0.5 + Math.sin(time * 0.09) * 0.55;
+    const focusZ = OASIS.z + OASIS.r + 0.9;
+    const r = 7.4 + Math.sin(time * 0.16) * 0.5;
+    // Sit on the sun side of the group so the characters are front lit.
+    const a = -0.62 + Math.sin(time * 0.09) * 0.32;
     const cx = OASIS.x + Math.cos(a) * r;
     const cz = focusZ + Math.sin(a) * r;
-    const cy = terrainHeight(cx, cz) + 3.9 + Math.sin(time * 0.2) * 0.2;
-    this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.04);
-    // Aim left of the group so the three characters sit clear of the menu text.
-    const look = new THREE.Vector3(OASIS.x - 7.4, terrainHeight(OASIS.x, focusZ) + 1.5, focusZ);
-    this.camTarget.lerp(look, 0.06);
+    const groundY = terrainHeight(OASIS.x, focusZ);
+    const cy = groundY + 2.1 + Math.sin(time * 0.2) * 0.08;
+    const camPos = new THREE.Vector3(cx, cy, cz);
+    if (!this.menuCamReady) {
+      this.camera.position.copy(camPos);
+      this.menuCamReady = true;
+    } else {
+      this.camera.position.lerp(camPos, 0.04);
+    }
+    // Aim left of the group, in screen space, so the characters sit clear of the menu text.
+    const rightX = Math.sin(a);
+    const rightZ = -Math.cos(a);
+    const look = new THREE.Vector3(
+      OASIS.x - rightX * 3.1,
+      groundY + 1.42,
+      focusZ - rightZ * 3.1
+    );
+    if (this.camTarget.lengthSq() === 0) this.camTarget.copy(look);
+    else this.camTarget.lerp(look, 0.06);
     this.camera.lookAt(this.camTarget);
     this.world.update(time, this.camera);
   }
 
   private animateDisplay(time: number): void {
     this.displayChars.forEach((rig, i) => {
+      // Face the camera so the menu shows the front of each character.
+      rig.root.rotation.y = Math.atan2(
+        this.camera.position.x - rig.root.position.x,
+        this.camera.position.z - rig.root.position.z
+      );
       animateCharacter(rig, {
         time: time + i * 1.3,
         speed: 0,
@@ -492,7 +520,10 @@ export class SliceGame {
 
     this.collide();
 
-    this.pos.y = terrainHeight(this.pos.x, this.pos.z);
+    // Stand on the ground, or wade at the water surface inside the oasis.
+    const ground = terrainHeight(this.pos.x, this.pos.z);
+    const inWater = Math.hypot(this.pos.x - OASIS.x, this.pos.z - OASIS.z) < OASIS.r - 0.3;
+    this.pos.y = inWater ? Math.max(ground, WATER_LEVEL - 0.3) : ground;
     this.playerGroup.position.set(this.pos.x, this.pos.y, this.pos.z);
     this.playerGroup.rotation.y = this.facing;
   }
@@ -645,6 +676,9 @@ export class SliceGame {
     this.callbacks.onToast('PERSPECTIVE LOST\nRETURNED TO THE WAYSTONE');
     if (this.boss) {
       this.boss.hp = this.boss.maxHp;
+      this.boss.phase2 = false;
+      this.boss.speed = this.boss.baseSpeed;
+      this.boss.cooldownTime = this.boss.baseCooldown;
       this.boss.state = 'idle';
       this.boss.rig.root.position.set(RIFT.x, terrainHeight(RIFT.x, RIFT.z + 3.2), RIFT.z + 3.2);
       this.callbacks.onBossChange();
