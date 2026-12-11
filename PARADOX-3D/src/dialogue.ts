@@ -33,6 +33,18 @@ export const NPC_DIALOGUE: Record<string, Dialogue> = {
     { speaker: 'Jun', text: 'I counted every stone from the well to the water. Twice.' },
     { speaker: 'Jun', text: 'The Warden does not like being counted.' },
   ]},
+  Mirel: { id: 'mirel', lines: [{ speaker: 'Mirel', text: 'I sweep the leaves off the roots. They grow back by morning.' }]},
+  Tobin: { id: 'tobin', lines: [{ speaker: 'Tobin', text: 'I keep the path clear to the archive door. Mind the roots.' }]},
+  Sella: { id: 'sella', lines: [{ speaker: 'Sella', text: 'Moss makes a clean bandage. The forest gives, if you ask properly.' }]},
+  Doran: { id: 'doran', lines: [{ speaker: 'Doran', text: 'I watch the crack for falling rock. It usually stays put.' }]},
+  Pria: { id: 'pria', lines: [{ speaker: 'Pria', text: 'The fire is lit before the wind picks up. Eat before you climb.' }]},
+  Kess: { id: 'kess', lines: [{ speaker: 'Kess', text: 'The mesa path is loose stone. Go slow, take a rope.' }]},
+  Nami: { id: 'nami', lines: [{ speaker: 'Nami', text: 'The glass on the shore is sharp. Walk on the wet sand.' }]},
+  Ferrin: { id: 'ferrin', lines: [{ speaker: 'Ferrin', text: 'The nets tear on the wreck. I mend them before they tear again.' }]},
+  Ola: { id: 'ola', lines: [{ speaker: 'Ola', text: 'I counted fifty shells. The tide only brought forty-eight.' }]},
+  Odette: { id: 'odette', lines: [{ speaker: 'Odette', text: 'Every record has a shelf. Every shelf has a quiet corner.' }]},
+  Wells: { id: 'wells', lines: [{ speaker: 'Wells', text: 'I keep the quarter lamps clean. Paper burns faster than you think.' }]},
+  Tamsin: { id: 'tamsin', lines: [{ speaker: 'Tamsin', text: 'I copy the old lists. Slow work, but the paper lasts.' }]},
 };
 
 export function dialogueFor(npcName: string): Dialogue | null {

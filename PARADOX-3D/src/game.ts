@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { applyEnvironment, DayPhase, DAY_PHASES, WATER_LEVEL, RIFT, OASIS, World, QualitySettings, Obstacle, buildRegion } from './world';
 import { RegionId, regionDef } from './regions';
-import { buildCamp, Villager, VILLAGER_SPECS } from './npcs';
+import { buildCamp, buildIdleGroup, REGION_VILLAGER_SPECS, Villager } from './npcs';
 import {
   animateCharacter,
   animateEnemy,
@@ -124,6 +124,8 @@ export class SliceGame {
   private displayChars: CharacterRig[] = [];
   private obstacleList: Obstacle[];
   private villagers: Villager[] = [];
+  private campGroup: THREE.Group | null = null;
+  private idleGroup: THREE.Group | null = null;
   phase: DayPhase = 'day';
   private phaseClock = 0;
   currentRegion: RegionId = 'ash_silt_reach';
@@ -141,7 +143,12 @@ export class SliceGame {
     this.events = events;
     this.obstacleList = [...world.obstacles];
     this.currentRegion = world.regionId;
-    this.pos.set(0, world.terrainHeight(0, -6), -6);
+    // Start at the spawn of the region the world was built for. The boot
+    // world is always Ash-Silt Reach (for the menu backdrop); Continue
+    // enters the saved region through loadState(), which moves the player
+    // to that region's spawn.
+    const bootSpawn = regionDef(world.regionId).spawn;
+    this.pos.set(bootSpawn.x, world.terrainHeight(bootSpawn.x, bootSpawn.z), bootSpawn.z);
 
     // Sync hp from state (or defaults).
     for (const c of ['jon', 'vivian', 'yu'] as CharId[]) {
@@ -158,8 +165,12 @@ export class SliceGame {
 
     this.buildMenuCharacters();
 
-    buildCamp(this.scene);
-    this.villagers = VILLAGER_SPECS.map((spec, i) => new Villager(spec, this.scene, this.phase, i));
+    if (world.regionId === 'ash_silt_reach') {
+      this.campGroup = buildCamp(this.scene);
+    } else {
+      this.idleGroup = buildIdleGroup(this.scene, world.regionId, (x, z) => world.terrainHeight(x, z));
+    }
+    this.spawnRegionVillagers(world.regionId);
     this.world.setPhase(this.phase);
   }
 
@@ -374,9 +385,11 @@ export class SliceGame {
     this.vfx = [];
     for (const t of this.telegraphs) this.scene.remove(t.mesh);
     this.telegraphs = [];
-    // remove villagers
+    // remove villagers and their props
     for (const v of this.villagers) this.scene.remove(v.rig.root);
     this.villagers = [];
+    if (this.campGroup) { this.scene.remove(this.campGroup); this.campGroup = null; }
+    if (this.idleGroup) { this.scene.remove(this.idleGroup); this.idleGroup = null; }
     // rebuild world
     const newWorld = buildRegion(id, this.qualitySettings, this.scene);
     applyEnvironment(newWorld.root);
@@ -384,9 +397,11 @@ export class SliceGame {
     this.obstacleList = [...newWorld.obstacles];
     this.currentRegion = id;
     if (id === 'ash_silt_reach') {
-      buildCamp(this.scene);
-      this.villagers = VILLAGER_SPECS.map((spec, i) => new Villager(spec, this.scene, this.phase, i));
+      this.campGroup = buildCamp(this.scene);
+    } else {
+      this.idleGroup = buildIdleGroup(this.scene, id, (x, z) => newWorld.terrainHeight(x, z));
     }
+    this.spawnRegionVillagers(id);
     // spawn region enemies
     this.spawnRegionEnemies(id);
     // teleport to spawn
@@ -405,6 +420,13 @@ export class SliceGame {
     this.callbacks.onToast(def.name + '\n' + def.subtitle);
     this.events.emit({ type: 'regionChanged', regionId: id });
     // discover landmark? no, proximity later
+  }
+
+  /** Create the daily-activity villagers for a region, on that region's ground. */
+  private spawnRegionVillagers(regionId: RegionId): void {
+    const specs = REGION_VILLAGER_SPECS[regionId] ?? [];
+    const ground = (x: number, z: number) => this.world.terrainHeight(x, z);
+    this.villagers = specs.map((spec, i) => new Villager(spec, this.scene, this.phase, i, ground));
   }
 
   interact(): void {
@@ -717,10 +739,16 @@ export class SliceGame {
       const len = Math.hypot(ix, iz);
       ix /= len;
       iz /= len;
+      // Camera-relative basis. The camera sits at pos - (sin yaw, cos yaw) * dist
+      // and looks at the player, so screen-forward on the ground is
+      // (sin yaw, cos yaw) and screen-right is (-cos yaw, sin yaw).
+      // Verified by test: applying these signs makes W/LMB-forward, S/back,
+      // A/screen-left and D/screen-right at yaw 0, 90, 180 and 270 degrees.
+      // The old code used +cos on x for strafe, which mirrored A/D on screen.
       const cos = Math.cos(this.camYaw);
       const sin = Math.sin(this.camYaw);
-      wx = ix * cos + iz * sin;
-      wz = -ix * sin + iz * cos;
+      wx = iz * sin - ix * cos;
+      wz = iz * cos + ix * sin;
       this.facing = Math.atan2(wx, wz);
     } else if (this.dodgeTimer > 0) {
       // Dodge always carries the character forward, even with no key held.
@@ -1098,6 +1126,13 @@ export class SliceGame {
     this.active = state.activeChar;
     if (state.currentRegion && state.currentRegion !== this.currentRegion) {
       this.enterRegion(state.currentRegion as RegionId);
+    } else if (this.mode === 'menu') {
+      // Same region as the boot world (Ash-Silt Reach): still place the
+      // player at the region spawn, so Continue and New Game start in
+      // the right place instead of wherever the menu camera left them.
+      const spawn = regionDef(this.currentRegion).spawn;
+      this.pos.set(spawn.x, this.terrain(spawn.x, spawn.z), spawn.z);
+      this.playerGroup.position.copy(this.pos);
     }
     for (const c of ['jon', 'vivian', 'yu'] as CharId[]) {
       if (!state.characters[c].hp) state.characters[c].hp = CHAR_STATS[c].maxHp;

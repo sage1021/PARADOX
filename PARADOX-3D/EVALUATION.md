@@ -262,7 +262,8 @@ to test a rule change.
 
 ### Known issues / limits (remaining)
 
-- Generic regions still have no camp or villagers (only Ash-Silt Reach does).
+- Generic regions first lacked camp or villagers. Round 3 gives each outdoor
+  region its own three villagers (see below).
 - No LOD beyond the palm proxy and the distance culling above; no benchmark
   on real hardware (cloud browser is software-rendered).
 - Region terrain uses the same noise helpers; visual identity is basic.
@@ -271,5 +272,96 @@ to test a rule change.
 - No world-map click-to-travel; travel is on foot via gateways and doors.
 - Save still cadence-based (15 s) for general progress; key/unlock events
   save immediately.
-- Load quirk above: Continue after saving inside the vault boots Ash-Silt
-  Reach (flags/key persist) rather than the vault spawn.
+- Load spawn was fixed in round 3: Continue now restores the exact saved
+  region and spawn (vault included). See the round 3 section below.
+
+## Prompt 11 — Round 3 (Continue region restore, villagers in every region, movement-control correction)
+
+### Implemented
+
+- **Continue region restore.** The game now boots the menu always in Ash-Silt
+  Reach (the menu backdrop), and `beginGame`/`loadState` enters the saved
+  region and places the player at that region's spawn. Saving inside the
+  vault (`dungeon_archive_vault`, spawn (0, -6)) and reloading restores the
+  vault, not Ash-Silt. `main.ts` boot no longer builds the world from
+  `gameState.currentRegion`, and `SliceGame` no longer keeps Ash-Silt camp
+  scenery/villagers alive in other regions: `enterRegion` removes the camp
+  group and builds `buildIdleGroup` props for the new region; the constructor
+  also builds the right props for a non-Ash boot world.
+- **Villagers in regions.** Each outdoor region now has three daily-activity
+  villagers (`REGION_VILLAGER_SPECS` in `npcs.ts`, 12 new people), each with
+  four stops (one per day phase), small roaming around the work spot,
+  activity bubble for the nearest, and `E` talk prompts with one-line
+  dialogue (added to `dialogue.ts`). Interiors and dungeon/vault have none.
+  - Emerald Canopy: Mirel (tree tender), Tobin (path keeper), Sella (forager) —
+    stalls, bench, crates and two lamps near the spawn by the Heart Tree.
+  - Split Mesa: Doran (stone watcher), Pria (camp cook), Kess (climber) —
+    a cook fire, bench, crates and two lamps near the spawn.
+  - Tideglass Coast: Nami (tide watcher), Ferrin (net mender), Ola (shell
+    counter) — bench, crates and two lamps near the spawn.
+  - Still Quarter: Odette (record keeper), Wells (lamp tender), Tamsin
+    (copyist) — benches, crates and two lamps near the reading-room block.
+  - Villagers stand on their own region's ground: `Villager` takes a
+    `GroundFn` (defaults to the Ash-Silt height field) and every region
+    passes `(x, z) => world.terrainHeight(x, z)`.
+- **Movement-control correction.** Investigated the camera-relative maths.
+  The camera sits at `pos - (sin yaw, cos yaw) * dist` and looks at the
+  player, so screen-forward on the ground is `(sin yaw, cos yaw)` and
+  screen-right is `(-cos yaw, sin yaw)`. The old code used `+cos yaw` for the
+  strafe term, which mirrored A and D on screen (W/S were correct, A moved
+  right, D moved left — the report's table matches this half-reversed case).
+  Fixed in `updateMovement` (`game.ts`):
+  `wx = iz * sin(yaw) - ix * cos(yaw)`, `wz = iz * cos(yaw) + ix * sin(yaw)`.
+
+### Tested (cloud browser, LOW quality)
+
+- Build/typecheck: `./node_modules/.bin/tsc --noEmit` exit 0;
+  `npm run build` exit 0 (chunk >500 kB warning only).
+- **Movement, before the fix** (yaw 0, after settling): W/S moved along the
+  camera forward/back axis, but A moved toward screen-right and D toward
+  screen-left. Confirmed by scripted key holds with measured deltas.
+- **Movement, after the fix:** at yaw 0°, 90°, 180° and 270°, holding W moved
+  exactly toward the camera-forward direction (dot = +1 against screen
+  forward), S away, A toward screen-left, D toward screen-right; facing
+  matched the movement vector in every case. Diagonal W+D at yaw 0 moved
+  forward-right with facing 0.79 rad (45°). After switching characters
+  (Vivian W, Yu D) the same correct directions held. After a full page
+  reload and Continue (vault save), W and D again moved screen-forward and
+  screen-right.
+- **Continue restore:** saved in Emerald Canopy, reloaded the page, pressed
+  Continue: boot region is Emerald Canopy at (-60, 0) (its spawn), Mirel,
+  Tobin and Sella present; prompt correct. Saved inside the Archive Vault,
+  reloaded, Continue: region `dungeon_archive_vault` at (0, -6), zero
+  villagers, prompt `E — BACK TO BURIED ARCHIVE` (the round-2 load quirk is
+  fixed).
+- **Villagers per region:** Emerald Canopy (Mirel, Tobin, Sella with
+  `E — TALK TO MIREL`), Split Mesa (Doran, Pria, Kess; spawn prompt to
+  talk to Pria), Tideglass Coast (Nami, Ferrin, Ola), Still Quarter
+  (Odette, Wells, Tamsin), vault (none). Talking to Mirel records her in
+  `talkedNpcs`. Ash-Silt still shows its six camp villagers.
+- Console: no errors seen in tested flows.
+- Note: one early Emerald `enterRegion` call during the first test burst
+  returned no region change (same-session repeated calls); retested on its
+  own and it worked. Recorded here; not seen again.
+
+### Screenshots (this round, `qa/`)
+
+- `qa/villagers-emerald-3d.png` — Emerald Canopy villagers by the stall:
+  Mirel with the "TENDING THE TREE ROOTS" bubble, prompt `E — TALK TO
+  MIREL`, 15 fps, 23.7k tris on LOW (software renderer).
+
+### Known issues / limits (remaining)
+
+- No LOD beyond the palm proxy and the distance culling; no real-hardware
+  benchmark yet.
+- Region terrain still shares the same noise helpers; Tideglass water is
+  still a flat plane, not the custom shader.
+- Still Quarter still has no buildings beyond pillars, the reading-room
+  block, and now its bench/lamp/crate group.
+- No world-map click-to-travel.
+- New regional villagers have one line each and no dialogue tree; Ash-Silt
+  camp talk still counts toward `q_talk_all_villagers` (regional NPCs
+  record `talkedNpcs` but do not advance that quest).
+- Full graphics overhaul, character-model overhaul and animation overhaul
+  from the prompt are not done in this round; movement, Continue restore
+  and regional villagers were the requested scope.
