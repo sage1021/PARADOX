@@ -63,9 +63,19 @@ water colour and the rift light all change. A toast names each new phase.
 
 ## Controls
 
-WASD move · Shift run · right-drag orbit · wheel zoom · LMB or J attack · Space
+WASD move (camera-relative) · Shift run · mouse look/camera (click canvas to capture; horizontal orbits, vertical looks up/down) · right-drag orbit · wheel zoom · LMB or J attack · Space
 dodge · Q ability · E talk, touch the rift, enter a door, or open a locked gate · 1 2 3 switch
 character · I inventory and shop · K quests · C character · M world map · R use tonic · Esc menu.
+
+Third-person camera changes in this pass:
+- Camera follows behind the character at a comfortable distance and smooths yaw, pitch and position to avoid sudden direction changes.
+- Mouse horizontal movement orbits around the character; vertical movement looks up and down within sensible limits.
+- Movement is relative to the camera facing; the character turns smoothly toward the direction of travel.
+- Mouse capture releases on menus, panels and pause, and returns when play resumes or the canvas is clicked.
+- Free-look mouse-follow is disabled; use pointer lock or right-drag to orbit, avoiding unwanted spinning.
+- Camera now checks walls, rocks and terrain and pulls in to avoid clipping.
+- No lock-on or targeting system exists in this build, so none was changed.
+- Combat, interaction and character-switch bindings (J, Space, Q, E, 1/2/3, I, K, C, M, R, Esc) are unchanged.
 
 ## Core systems (Prompt 10)
 

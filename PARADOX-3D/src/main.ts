@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { applyEnvironment, buildRegion, createEnvironment, QUALITY_SETTINGS, Quality } from './world';
 import { CHAR_STATS, SliceGame } from './game';
 import type { CharId } from './models';
+import { loadBenchmarkCharacter } from './gltfCharacter';
 import { GameState, defaultState } from './state';
 import { EventBus } from './events';
 import { loadGame, saveGame, hasSave } from './save';
@@ -185,19 +186,22 @@ function updateMenuPreview(): void {
 }
 
 const controlsText = `
-  <b>WASD</b> move · <b>SHIFT</b> run · <b>MOUSE MOVE</b> look (click canvas to capture) · <b>RIGHT DRAG</b> orbit · <b>WHEEL</b> zoom<br>
+  <b>WASD</b> move (relative to camera) · <b>SHIFT</b> run · <b>MOUSE</b> look/camera (click canvas to capture; move mouse to orbit and look up/down) · <b>RIGHT DRAG</b> orbit · <b>WHEEL</b> zoom<br>
+  Mouse capture releases automatically on menus, panels and pause; click the canvas or press Resume to capture again. Free-look mouse-follow is disabled to avoid unwanted spinning; use pointer lock or right-drag to orbit.<br>
   Mouse sensitivity: <button onclick="window.__slice.setSensitivity(0.5)">0.5</button> <button onclick="window.__slice.setSensitivity(1)">1</button> <button onclick="window.__slice.setSensitivity(1.5)">1.5</button> <button onclick="window.__slice.setSensitivity(2)">2</button><br>
   <b>LMB / J</b> attack · <b>SPACE</b> dodge · <b>Q</b> ability<br>
   <b>E</b> talk, touch the rift, enter a door, or open a locked gate<br>
   <b>M</b> world map · <b>I</b> inventory/shop · <b>K</b> quests · <b>C</b> character · <b>R</b> tonic<br>
-  <b>1 2 3</b> switch Jon, Vivian, Yu · <b>ESC</b> pause
+  <b>1 2 3</b> switch Jon, Vivian, Yu · <b>ESC</b> pause<br>
+  No lock-on targeting exists in this build; the mouse camera and movement work independently.
 `;
 
 const creditsText = `
   <b>PARADOX 3D</b> is the game build. The 2D web build in PARADOX/ is a test harness
   that stays in the repo for fast checks of rules and content.<br><br>
-  Engine: Three.js r180 over WebGL, TypeScript and Vite. No model files yet: every mesh
-  is built from primitives in code, and animations are procedural.<br><br>
+  Engine: Three.js r180 over WebGL, TypeScript and Vite. A CC0 GLTF benchmark character
+  (Vuena free-low-poly-characters-cc0, hero) is integrated with skeletal animation via
+  AnimationMixer. Other meshes are still built from primitives in code.<br><br>
   Art direction follows the design notes for the Still Quarter and Ash-Silt Reach.
 `;
 
@@ -215,6 +219,7 @@ function closeDialogue(): void {
   game.dialogueIndex = 0;
   dialogueOpen = false;
   panel.classList.add('hidden');
+  if (started && !game.paused) requestPointerLock();
 }
 
 function renderDialogue(): void {
@@ -328,6 +333,7 @@ function characterHtml(): string {
 
 (document.getElementById('panel-close') as HTMLButtonElement).addEventListener('click', () => {
   panel.classList.add('hidden');
+  if (started && !game.paused) requestPointerLock();
 });
 
 function continueGame(): void {
@@ -537,15 +543,12 @@ canvas.addEventListener('pointerdown', (e) => {
     lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
   } else if (e.button === 0) {
-    if (started && !game.paused) {
+    if (started && !game.paused && !uiOpen()) {
       requestPointerLock();
       game.pointerAttack();
     }
   }
 });
-let freeLookX: number | null = null;
-let freeLookY: number | null = null;
-
 function uiOpen(): boolean {
   return !panel.classList.contains('hidden') || !menu.classList.contains('hidden');
 }
@@ -558,18 +561,8 @@ canvas.addEventListener('pointermove', (e) => {
     lastY = e.clientY;
     return;
   }
-  // Free mouse-look while playing and no menu/panel is open.
-  if (started && !game.paused && !uiOpen()) {
-    if (freeLookX !== null && freeLookY !== null) {
-      game.orbit((e.clientX - freeLookX) * mouseSensitivity, (e.clientY - freeLookY) * mouseSensitivity);
-    }
-    freeLookX = e.clientX;
-    freeLookY = e.clientY;
-  } else {
-    freeLookX = null;
-    freeLookY = null;
-  }
 });
+
 
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
@@ -607,6 +600,18 @@ applyQuality(quality);
 refreshMenuRows();
 requestAnimationFrame(frame);
 
+// Load the CC0 benchmark character (GLTF + skeletal animation) asynchronously.
+loadBenchmarkCharacter('/assets/models/char_hero_benchmark_lod0.glb')
+  .then((char) => {
+    game.setBenchmarkCharacter(char);
+    // eslint-disable-next-line no-console
+    console.log('[benchmark] CC0 GLTF character loaded:', Object.keys(char.clips));
+  })
+  .catch((err) => {
+    // eslint-disable-next-line no-console
+    console.error('[benchmark] failed to load CC0 character:', err);
+  });
+
 const debugApi = {
   get fps() {
     return fps;
@@ -623,6 +628,8 @@ const debugApi = {
   setQuality: (q: Quality) => applyQuality(q),
   setSensitivity: (n: number) => { mouseSensitivity = Math.max(0.1, Math.min(5, n)); },
   getSensitivity: () => mouseSensitivity,
+  orbit: (dx: number, dy: number) => game.orbit(dx, dy),
+  cameraInfo: () => ({ yaw: game.camYaw, pitch: game.camPitch, dist: game.camDist, pos: game.camera.position.toArray() }),
   requestPointerLock: () => requestPointerLock(),
   exitPointerLock: () => releasePointerLock(),
   get pointerLocked() {
@@ -633,6 +640,9 @@ const debugApi = {
     if (!started) beginGame();
   },
   setCharacter: (id: CharId) => game.setCharacter(id),
+  useBenchmarkCharacter: (on: boolean) => game.enableBenchmarkPlayer(on),
+  benchmarkStatus: () => ({ loaded: !!game.benchmarkChar, active: game.benchmarkActive, activeClip: game.benchmarkChar ? game.benchmarkChar.activeClip : null, clips: game.benchmarkChar ? Object.keys(game.benchmarkChar.clips) : [] }),
+  keysDown: () => game.keysDownCount,
   equip: (itemId: string) => {
     const char = gameState.characters[game.activeChar];
     const item = EQUIPMENT_CATALOG[itemId];

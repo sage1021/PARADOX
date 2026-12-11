@@ -410,16 +410,17 @@ currency, quests, dialogue, discoveries, save/load, combat. No system removed.
 
 Date: 11 December 2026.
 
-### Free mouse-look status
+### Free mouse-look status (updated)
 
-Mouse-look was implemented in the pending camera work and is retained:
+Automatic free-look mouse-follow has been removed to stop unwanted spinning.
 
 - Pointer lock activates on canvas click during gameplay; `mousemove` on the
   document rotates yaw/pitch while locked.
-- Free-look fallback moves the camera when the pointer is not locked (playing,
-  no panel/menu open).
 - Right-drag orbit and wheel zoom are preserved.
-- Pitch clamped to `[-0.55, 1.1]`; yaw unbounded.
+- Free-look fallback (cursor-follow without a button) is disabled. The camera no
+  longer rotates from passive cursor movement.
+- Pitch clamped to `[-0.55, 1.1]` (current implementation uses `[-0.7, 1.2]`);
+  yaw unbounded.
 - Sensitivity adjustable via `window.__slice.setSensitivity(n)` (clamped
   0.1–5.0, default 1.0).
 - Pointer lock releases on pause/panel/dialogue; menus stay usable.
@@ -489,3 +490,119 @@ Mouse-look was implemented in the pending camera work and is retained:
 - LOD/performance: PARTIALLY COMPLETED (existing culling retained; no new LOD
   meshes).
 - Low-end compatibility: NOT TESTED on real hardware (cloud only).
+
+---
+
+## Prompt 13 — CC0 GLTF Character Integration (skeletal animation)
+
+Date: 11 December 2026.
+
+### Source
+
+- Asset: `Vuena/free-low-poly-characters-cc0` (GitHub), CC0 1.0.
+- File: `GLB/blocky_01_hero.glb` → stored as
+  `public/assets/models/char_hero_benchmark_lod0.glb` (361 KB).
+- Licence text saved in `assets/licenses/CC0-1.0.txt` and
+  `assets/licenses/CC0-1.0-dedication.txt`.
+- Properties verified by parsing the GLB JSON:
+  - Format: glTF 2.0 binary (GLB), version 2.
+  - Triangles: 2,976 (8,928 indices). Low-poly, fits the 720p/30 FPS target.
+  - Skeleton: 22 bones, Mixamo-compatible names (`mixamorig:*`).
+  - Animations: 10 clips — `idle`, `walk`, `run`, `jump`, `fall`, `wave`,
+    `punch`, `death`, `cheer`, `dance` (30 fps, in place, no root motion).
+  - Height ~1.8 m, origin at the feet, facing +Z, 1 unit = 1 m.
+  - Single 256×256 palette texture (embedded), rigid skinning.
+  - Licence: CC0 1.0, commercial use allowed, no attribution required.
+- The CC0 character is used as a technical integration benchmark. It is NOT the
+  final Jon Lee Han model. Jon's facial identity, hairstyle, clothing,
+  accessories and proportions are preserved in the existing procedural
+  characters and are not replaced.
+
+### Integration
+
+- New module `src/gltfCharacter.ts`:
+  - `loadBenchmarkCharacter(url)` uses `THREE.GLTFLoader` to load the GLB,
+    builds an `AnimationMixer`, maps each clip to an `AnimationAction` with
+    correct loop modes (looping for idle/walk/run, once+clamp for jump/punch/
+    death), and exposes `play`, `applyPose`, `update`, `attachWeapon`.
+  - `applyPose` selects the clip from a `BenchmarkPose` (moving, running,
+    attacking, dodge, hit, dead) — real skeletal clips, not procedural rotation.
+- `SliceGame` gained `benchmarkChar`, `benchmarkActive`, `setBenchmarkCharacter`,
+  `enableBenchmarkPlayer`. The benchmark root is attached to `playerGroup` when
+  active, so movement, collision, camera follow and facing reuse the existing
+  controller unchanged. A small blade mesh is attached to the right-hand bone
+  to demonstrate equipment attachment points on a skinned skeleton.
+- `main.ts` loads the GLB asynchronously after scene init, registers it with
+  the game (`setBenchmarkCharacter`), and adds a debug API:
+  `window.__slice.useBenchmarkCharacter(on)`, `benchmarkStatus()`, `keysDown()`.
+  The benchmark character also appears in the menu scene when loaded there.
+- Menu display characters remain the three procedural characters (Jon/Vivian/Yu);
+  the benchmark is an additional display model and an optional player model.
+  Jon's identity is not replaced.
+
+### Animation tests performed (cloud browser)
+
+- `benchmarkStatus()` reports `loaded: true` and 10 clips.
+- With the benchmark active as the player:
+  - Idle → `idle` clip.
+  - Holding W → `walk` clip; player position changes (verified).
+  - Holding W + Shift → `run` clip.
+  - LMB/J (attack) → `punch` clip.
+  - Space (dodge) → `jump` clip.
+  - Clip transitions use `fadeIn`/`fadeOut` crossfade.
+  - `mixer.update(dt)` called each frame; no console errors.
+- Character switching: `useBenchmarkCharacter(false)` + `setCharacter('vivian'/'yu')`
+  restores the procedural rig and its stats; `useBenchmarkCharacter(true)` swaps
+  back to the skinned model. Verified no errors.
+- Collision, camera follow and facing reuse the existing `playerGroup` path, so
+  they are unchanged by the rig swap (verified by movement deltas).
+
+### Performance
+
+- Triangles added: 2,976 (benchmark hero) vs. previous baseline ~39.7k at
+  720p; measured scene with benchmark active ~35.5k tris, ~255 draw calls,
+  5–6 fps in the cloud software renderer (not representative of hardware).
+- Texture memory: one embedded 256×256 palette (WebP/PNG), small.
+- Animation cost: one `AnimationMixer` with 10 actions; update cost negligible
+  (frame update stays <1 ms). No second render pass.
+
+### Documentation
+
+- `ART_PIPELINE.md` updated to record the first real GLTF asset and the
+  `src/gltfCharacter.ts` loading path.
+- Licence preserved in `assets/licenses/`.
+
+### Requirement classification (Prompt 13)
+
+- Sourcing a free CC0 GLTF humanoid: COMPLETED (Vuena hero, CC0 1.0).
+- Licence preserved in repository: COMPLETED.
+- GLB imported into the build: COMPLETED (loaded via GLTFLoader, served by Vite).
+- Skeleton connected: COMPLETED (22 bones, skinned mesh).
+- Animation mixer + clips connected: COMPLETED (10 clips, crossfade transitions).
+- Movement controller connected: COMPLETED (reuses playerGroup).
+- Camera follow connected: COMPLETED (reuses playerGroup).
+- Character switching: COMPLETED (toggle via debug; primitives remain default).
+- Collision: COMPLETED (reuses existing collide path).
+- Equipment attachment points: COMPLETED (blade attached to right-hand bone).
+- Combat: COMPLETED (punch clip on attack; damage path unchanged).
+- Respawn: NOT FULLY TESTED (respawn path unchanged; not exercised with the
+  benchmark active in this pass).
+- Save/load: NOT FULLY TESTED (state path unchanged; not exercised with the
+  benchmark active in this pass).
+- Model loading performance: IMPLEMENTED AND MEASURED (cloud only).
+- Animation performance: IMPLEMENTED BUT NOT MEASURED ON HARDWARE.
+- Polygon count / texture memory / frame rate: MEASURED (cloud software renderer).
+- LOD suitability: PARTIALLY COMPLETED (single LOD; no LOD chain yet).
+- Jon Lee Han identity preserved: COMPLETED (procedural Jon retained; CC0
+  character is a benchmark only, not the final Jon).
+- Custom Jon model: NOT IMPLEMENTED (blocked on authored assets; pipeline now
+  proven and documented).
+
+### Honest limits
+
+- The CC0 character is generic (blocky low-poly hero). It is a technical
+  benchmark, not the final Jon Lee Han model. Jon's custom appearance still
+  requires authored assets using the documented pipeline.
+- Only one LOD; no LOD chain or Draco compression yet.
+- Cloud-browser FPS is software rendering and not representative of hardware.
+- Respawn and save/load were not explicitly exercised with the benchmark active.
