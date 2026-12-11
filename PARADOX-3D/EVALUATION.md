@@ -365,3 +365,41 @@ to test a rule change.
 - Full graphics overhaul, character-model overhaul and animation overhaul
   from the prompt are not done in this round; movement, Continue restore
   and regional villagers were the requested scope.
+## Prompt 11 Part B — 3D graphics improvement
+
+Systems kept: GameState, EventBus, character switching, equipment, inventory,
+currency, quests, dialogue, discoveries, save/load, combat. No system removed.
+
+### Changed
+- Water: shared animated shader (waves, sky reflection, sun glint, foam edge,
+  depth tint) now used by Ash-Silt oasis (already), Tideglass sea, Emerald pool
+  and a Tideglass tide pool. Tideglass shoreline lowered so sea meets sand.
+- Vegetation: instanced grass tufts (3-blade), bushes and flowers, scaled by
+  quality (LOW 260/24/40, MED 520/48/110, HIGH 900/72/180). Interiors get none.
+- Regions distinct: Emerald layered trees (2-3 cone layers, blobs, roots) plus
+  Heart Tree; Split Mesa layered butte slabs + fallen slabs; Tideglass glass
+  shards + tide pool; Still Quarter capped/broken pillars + stone blocks;
+  ground speckle and height bands.
+- Palms: trunk rings, 9 fronds, hanging dates.
+- Characters: two-segment arms/legs (elbow/knee groups on rig), boots with cuff.
+  Jon: shirt panel, lapels, scarf tail, pendant. Vivian: buckle, brooch chain,
+  book holster. Yu: cross sash, dark veil ribbons, wide sleeves.
+- Animation: knee bend, elbow bend, run lean, attack wind-up/strike/recover,
+  idle breathing/head sway.
+
+### Tested (cloud browser, software renderer — fps not real hardware)
+- tsc exit 0; npm run build exit 0 (chunk warning only).
+- Jon/Vivian/Yu front screens: clothing details visible.
+- Knee samples while walking: both knees bend in turn (max ~0.21), legs swing.
+- Regions screens: Emerald (pool, trees, lodge), Tideglass (sea band, grass),
+  Split Mesa (layered buttes), Vault (prompt, no sky). Map (M) opens, current
+  region marked.
+- Console: no errors in tested flows.
+
+### Screenshots (qa/)
+- partb-jon-front.png, partb-vivian-front.png, partb-yu-front.png, partb-yu-back2.png
+- partb-emerald-low.png, partb-tideglass-low.png, partb-mesa2.png, partb-vault2.png, partb-map.png
+
+### Limits
+- Cloud fps (14-31) is software rendering, not real hardware. No LOD beyond
+  culling. Vegetation is simple instanced shapes by design (low-poly identity).

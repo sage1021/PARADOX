@@ -10,6 +10,9 @@ export interface QualitySettings {
   shadowMap: number;
   grass: number;
   rocks: number;
+  bushes: number;
+  flowers: number;
+  trees: number;
   fogNear: number;
   fogFar: number;
   palmDetail: boolean;
@@ -115,8 +118,11 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
     dpr: 1,
     shadows: false,
     shadowMap: 512,
-    grass: 140,
+    grass: 260,
     rocks: 24,
+    bushes: 24,
+    flowers: 40,
+    trees: 16,
     fogNear: 34,
     fogFar: 105,
     palmDetail: false,
@@ -126,8 +132,11 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
     dpr: 1.2,
     shadows: true,
     shadowMap: 1024,
-    grass: 380,
+    grass: 520,
     rocks: 42,
+    bushes: 48,
+    flowers: 110,
+    trees: 28,
     fogNear: 48,
     fogFar: 155,
     palmDetail: true,
@@ -137,8 +146,11 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
     dpr: 1.5,
     shadows: true,
     shadowMap: 2048,
-    grass: 820,
+    grass: 900,
     rocks: 60,
+    bushes: 72,
+    flowers: 180,
+    trees: 40,
     fogNear: 64,
     fogFar: 215,
     palmDetail: true,
@@ -381,9 +393,16 @@ function makePalm(seed: number): { group: THREE.Group; detail: THREE.Object3D; p
   trunk.position.y = height / 2;
   trunk.castShadow = true;
   detail.add(trunk);
+  // Ring bands on the trunk so it reads as stacked growth, not a plain tube.
+  for (let i = 1; i < 5; i++) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.04, 0.03, 4, 8), trunkMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = (height / 5) * i;
+    detail.add(band);
+  }
 
-  for (let i = 0; i < 7; i++) {
-    const angle = (i / 7) * Math.PI * 2 + rng() * 0.4;
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2 + rng() * 0.4;
     const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.0, 4, 1, true), leafMat);
     leaf.position.set(Math.cos(angle) * 1.25, height - 0.15, Math.sin(angle) * 1.25);
     leaf.rotation.set(Math.PI / 2.1, -angle, rng() * 0.2);
@@ -394,6 +413,14 @@ function makePalm(seed: number): { group: THREE.Group; detail: THREE.Object3D; p
   const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), trunkMat);
   crown.position.y = height;
   detail.add(crown);
+  // Hanging dates under the crown.
+  for (let i = 0; i < 3; i++) {
+    const dates = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), new THREE.MeshStandardMaterial({ color: 0xd98a4a, roughness: 0.7 }));
+    const a = (i / 3) * Math.PI * 2 + rng();
+    dates.position.set(Math.cos(a) * 0.45, height - 0.35, Math.sin(a) * 0.45);
+    dates.scale.y = 1.5;
+    detail.add(dates);
+  }
 
   const proxy = new THREE.Group();
   const proxyTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, height, 4), trunkMat);
@@ -405,6 +432,131 @@ function makePalm(seed: number): { group: THREE.Group; detail: THREE.Object3D; p
 
   group.add(detail, proxy);
   return { group, detail, proxy };
+}
+
+/** Shared animated water material. Waves, sky glint and a soft edge.
+ * Used by the oasis and by the generic regions (coast, canopy pools). */
+interface WaterUniforms {
+  [uniform: string]: { value: any };
+  uTime: { value: number };
+  uDeep: { value: THREE.Color };
+  uShallow: { value: THREE.Color };
+  uSky: { value: THREE.Color };
+  uSkyHigh: { value: THREE.Color };
+  uSkyLow: { value: THREE.Color };
+  uSunDir: { value: THREE.Vector3 };
+  uSunColor: { value: THREE.Color };
+}
+
+function makeWaterMaterial(deep: number, shallow: number, skyHigh: number, skyLow: number): { material: THREE.ShaderMaterial; uniforms: WaterUniforms } {
+  const uniforms: WaterUniforms = {
+    uTime: { value: 0 },
+    uDeep: { value: new THREE.Color(deep) },
+    uShallow: { value: new THREE.Color(shallow) },
+    uSky: { value: new THREE.Color(skyHigh) },
+    uSkyHigh: { value: new THREE.Color(skyHigh) },
+    uSkyLow: { value: new THREE.Color(skyLow) },
+    uSunDir: { value: new THREE.Vector3(0.56, 0.7, -0.4).normalize() },
+    uSunColor: { value: new THREE.Color(0xffe7bb) },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      varying vec2 vUv;
+      varying float vEdge;
+
+      void main() {
+        vec3 p = position;
+        float t = uTime;
+        float h1 = sin(p.x * 0.9 + t * 1.2) * 0.12;
+        float h2 = sin(p.y * 1.35 - t * 0.95) * 0.1;
+        float h3 = sin((p.x * 1.9 + p.y * 1.5) + t * 2.2) * 0.045;
+        p.z += h1 + h2 + h3;
+        float dx = cos(p.x * 0.9 + t * 1.2) * 0.108 + cos((p.x * 1.9 + p.y * 1.5) + t * 2.2) * 0.0855;
+        float dy = cos(p.y * 1.35 - t * 0.95) * 0.135 + cos((p.x * 1.9 + p.y * 1.5) + t * 2.2) * 0.0675;
+        vec3 n = normalize(vec3(-dx, -dy, 1.0));
+        vNormalW = normalize(mat3(modelMatrix) * n);
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vUv = uv;
+        vEdge = length(uv * 2.0 - 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uDeep;
+      uniform vec3 uShallow;
+      uniform vec3 uSky;
+      uniform vec3 uSkyHigh;
+      uniform vec3 uSkyLow;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      varying vec2 vUv;
+      varying float vEdge;
+
+      void main() {
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 detail = vec3(
+          sin(vWorldPos.x * 2.2 + uTime * 1.3) * 0.06,
+          0.0,
+          cos(vWorldPos.z * 2.6 - uTime * 1.0) * 0.06
+        );
+        vec3 N = normalize(vNormalW + detail);
+        float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.2);
+        float basin = 1.0 - smoothstep(0.0, 0.92, vEdge);
+        vec3 deep = mix(uShallow, uDeep, basin * 0.9);
+        vec3 base = mix(deep, uShallow, clamp(N.y * 0.9, 0.0, 1.0) * 0.5);
+        vec3 R = reflect(-V, N);
+        vec3 skyCol = mix(uSkyLow, uSkyHigh, clamp(R.y * 1.8, 0.0, 1.0));
+        vec3 col = mix(base, skyCol, 0.06 + fres * 0.38);
+        vec3 H = normalize(uSunDir + V);
+        col += uSunColor * pow(max(dot(N, H), 0.0), 60.0) * 0.9;
+        float rip = sin(vWorldPos.x * 2.6 + uTime * 1.1) * sin(vWorldPos.z * 2.2 - uTime * 0.9);
+        col += uSunColor * smoothstep(0.9, 1.0, rip) * 0.035;
+        float foam = smoothstep(0.9, 1.0, vEdge) * (0.55 + 0.45 * sin(uTime * 1.8 + vEdge * 24.0));
+        col = mix(col, vec3(0.82, 0.87, 0.8), foam * 0.32);
+        float alpha = mix(0.97, 0.82, smoothstep(0.62, 1.0, vEdge));
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  return { material, uniforms };
+}
+
+/** Merge non-indexed geometries into one (position, normal, uv). Used for grass tufts. */
+function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let total = 0;
+  for (const p of parts) total += p.attributes.position.count;
+  const pos = new Float32Array(total * 3);
+  const nor = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
+  let o = 0;
+  for (const p of parts) {
+    const pa = p.attributes.position;
+    const na = p.attributes.normal;
+    const ua = p.attributes.uv;
+    for (let i = 0; i < pa.count; i++) {
+      pos[(o + i) * 3] = pa.getX(i); pos[(o + i) * 3 + 1] = pa.getY(i); pos[(o + i) * 3 + 2] = pa.getZ(i);
+      if (na) { nor[(o + i) * 3] = na.getX(i); nor[(o + i) * 3 + 1] = na.getY(i); nor[(o + i) * 3 + 2] = na.getZ(i); }
+      if (ua) { uv[(o + i) * 2] = ua.getX(i); uv[(o + i) * 2 + 1] = ua.getY(i); }
+    }
+    o += pa.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
 }
 
 function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): World {
@@ -872,12 +1024,11 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       ground: [0xe0d4b0, 0xf2e8c8, 0xc8b890, 0xd8cca0],
       water: 0x3a8fcf,
       terrain: (x: number, z: number) => {
-        // beach slope toward -z water
+        // Shoreline falls toward -z so the sea plane meets the sand.
         const slope = -z * 0.08;
         const dunes = fbm(x * 0.025 + 7, z * 0.025 + 2) * 2.5;
-        return Math.max(-0.5, slope + dunes + 0.8);
-      },
-    },
+        return Math.max(-0.5, slope + dunes - 1.2);
+      },    },
     still_quarter: {
       fog: 0xc8c8d0, fogNear: 35, fogFar: 140,
       sunColor: 0xe8e0d0, sunIntensity: 1.4, hemiSky: 0xd8d8e0, hemiGround: 0x6a6a70, hemiIntensity: 1.2,
@@ -959,10 +1110,22 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     const h = terrainFn(x, z);
     tpos.setY(i, h);
     const m = noise(x * 0.06 + 11, z * 0.06 - 3);
+    const detailNoise = noise(x * 0.35 + 40, z * 0.35 - 20);
     c.copy(c2).lerp(c0, Math.min(1, 0.35 + m * 0.9));
     c.lerp(c1, Math.max(0, (h) / 6) * 0.5);
     c.lerp(c3, 0.1);
-    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+    // Fine speckle so the ground does not read as one flat wash.
+    const speck = 0.9 + detailNoise * 0.2;
+    // Height bands: rock on high ground, pale sand at the water line.
+    if (regionId === 'split_mesa') {
+      const band = 0.5 + 0.5 * Math.sin(h * 2.4 + m * 2);
+      c.lerp(new THREE.Color(0x8a5a3a), band * 0.35);
+    } else if (regionId === 'tideglass_coast' && h < 0.15) {
+      c.lerp(new THREE.Color(0xf2e8c8), 0.55);
+    } else if (regionId === 'emerald_canopy') {
+      c.lerp(new THREE.Color(0x5a8a4a), detailNoise * 0.3);
+    }
+    colors[i * 3] = c.r * speck; colors[i * 3 + 1] = c.g * speck; colors[i * 3 + 2] = c.b * speck;
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
@@ -973,12 +1136,21 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
 
   // water
   let water: THREE.Mesh;
+  let genericWater: { material: THREE.ShaderMaterial; uniforms: WaterUniforms } | null = null;
   if (P.water) {
     const waterLevel = (regionId === 'tideglass_coast') ? -0.2 : 0.6;
-    const wmat = new THREE.MeshStandardMaterial({ color: P.water, transparent: true, opacity: 0.75, roughness: 0.2, metalness: 0.1 });
-    water = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.9, size * 0.9, 1, 1), wmat);
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(0, waterLevel, 0);
+    if (regionId === 'tideglass_coast') {
+      genericWater = makeWaterMaterial(0x0d4a6b, 0x3a9fd8, 0x9fd4f0, 0xd8ecf8);
+      water = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.95, size * 0.65, 24, 16), genericWater.material);
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(0, waterLevel, -size * 0.18);
+    } else {
+      // canopy pools: one pool disc near the spawn area
+      genericWater = makeWaterMaterial(0x0d3a2e, 0x2e8a6a, 0x9fc8a8, 0xd8ecd8);
+      water = new THREE.Mesh(new THREE.CircleGeometry(9, 28), genericWater.material);
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(-52, terrainFn(-52, -8) + 0.55, -8);
+    }
     root.add(water);
   } else {
     water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1020,28 +1192,65 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
   // simple trees for canopy
   if (regionId === 'emerald_canopy') {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7a4a, roughness: 0.85, flatShading: true });
-    for (let i = 0; i < 28; i++) {
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x3f7a4a, roughness: 0.85, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x5a9a58, roughness: 0.85, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x2e6b3e, roughness: 0.85, flatShading: true }),
+    ];
+    const makeTree = (x: number, z: number, s: number) => {
+      const h = terrainFn(x, z);
+      const tree = new THREE.Group();
+      tree.position.set(x, h, z);
+      const trunkH = 3 + rng() * 2;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, trunkH, 7), trunkMat);
+      trunk.position.y = trunkH / 2;
+      trunk.castShadow = true;
+      tree.add(trunk);
+      // Root flare.
+      const roots = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.55, 0.5, 7), trunkMat);
+      roots.position.y = 0.22;
+      tree.add(roots);
+      const leafMat = leafMats[Math.floor(rng() * leafMats.length)];
+      const layers = 2 + Math.floor(rng() * 2);
+      for (let i = 0; i < layers; i++) {
+        const crown = new THREE.Mesh(new THREE.ConeGeometry((1.7 - i * 0.35) * (0.8 + rng() * 0.4), 2.6, 8), leafMat);
+        crown.position.y = trunkH + 1.1 + i * 1.3;
+        crown.castShadow = true;
+        tree.add(crown);
+      }
+      // Side branch blobs for an uneven silhouette.
+      for (let i = 0; i < 2; i++) {
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(0.7 + rng() * 0.5, 7, 6), leafMat);
+        const a = rng() * Math.PI * 2;
+        blob.position.set(Math.cos(a) * 1.1, trunkH + 0.8 + rng(), Math.sin(a) * 1.1);
+        blob.scale.y = 0.75;
+        blob.castShadow = true;
+        tree.add(blob);
+      }
+      tree.scale.setScalar(s);
+      tree.rotation.y = rng() * Math.PI * 2;
+      root.add(tree);
+    };
+    for (let i = 0; i < quality.trees; i++) {
       const a = rng() * Math.PI * 2;
-      const r = 12 + rng() * 45;
+      const r = 12 + rng() * 48;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const h = terrainFn(x, z);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3 + rng() * 2, 6), trunkMat);
-      trunk.position.set(x, h + 1.5, z);
-      trunk.castShadow = true;
-      root.add(trunk);
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6 + rng() * 1.2, 3.2, 7), leafMat);
-      crown.position.set(x, h + 4.5, z);
-      crown.castShadow = true;
-      root.add(crown);
+      makeTree(x, z, 0.85 + rng() * 0.5);
       obstacles.push({ x, z, r: 0.6 });
     }
+    // The Heart Tree landmark: one large layered tree at (-60, 18).
+    makeTree(-60, 18, 1.9);
+    obstacles.push({ x: -60, z: 18, r: 1.1 });
   }
 
   // mesas for split mesa
   if (regionId === 'split_mesa') {
-    const mesaMat = new THREE.MeshStandardMaterial({ color: 0x9a6a4a, roughness: 1, flatShading: true });
+    const mesaMats = [
+      new THREE.MeshStandardMaterial({ color: 0x9a6a4a, roughness: 1, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0xb07a55, roughness: 1, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x7a4a32, roughness: 1, flatShading: true }),
+    ];
     for (let i = 0; i < 10; i++) {
       const a = rng() * Math.PI * 2;
       const r = 15 + rng() * 40;
@@ -1049,11 +1258,40 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       const z = Math.sin(a) * r;
       const h = terrainFn(x, z);
       const s = 4 + rng() * 6;
-      const mesa = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.9, s * 0.8), mesaMat);
-      mesa.position.set(x, h + s * 0.45, z);
-      mesa.castShadow = true; mesa.receiveShadow = true;
+      // Layered butte: stacked slabs, alternating shades, narrower top.
+      const mesa = new THREE.Group();
+      mesa.position.set(x, h, z);
+      mesa.rotation.y = rng() * Math.PI;
+      const layers = 3 + Math.floor(rng() * 2);
+      let ly = 0;
+      for (let li = 0; li < layers; li++) {
+        const lh = s * (0.28 + rng() * 0.15);
+        const lw = s * (1 - li * 0.13) * (0.9 + rng() * 0.25);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, lw * (0.75 + rng() * 0.3)), mesaMats[(li + i) % mesaMats.length]);
+        slab.position.set((rng() - 0.5) * s * 0.15, ly + lh / 2, (rng() - 0.5) * s * 0.15);
+        slab.castShadow = true; slab.receiveShadow = true;
+        mesa.add(slab);
+        ly += lh;
+      }
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(s * 0.55, s * 0.18, s * 0.5), mesaMats[1]);
+      cap.position.y = ly + s * 0.09;
+      cap.castShadow = true; cap.receiveShadow = true;
+      mesa.add(cap);
       root.add(mesa);
       obstacles.push({ x, z, r: s * 0.5 });
+    }
+    // Fallen slabs around the crack landmark.
+    for (let i = 0; i < 6; i++) {
+      const a = rng() * Math.PI * 2;
+      const rr = 3 + rng() * 6;
+      const x = 50 + Math.cos(a) * rr;
+      const z = 14 + Math.sin(a) * rr;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.2 + rng() * 1.6, 0.5 + rng() * 0.6, 0.9 + rng()), mesaMats[Math.floor(rng() * 3)]);
+      slab.position.set(x, terrainFn(x, z) + 0.3, z);
+      slab.rotation.set(rng() * 0.4, rng() * Math.PI, rng() * 0.3);
+      slab.castShadow = true; slab.receiveShadow = true;
+      root.add(slab);
+      if (rng() > 0.5) obstacles.push({ x, z, r: 0.9 });
     }
   }
 
@@ -1070,6 +1308,24 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       log.castShadow = true;
       root.add(log);
     }
+    // Glass shards: flat sparkling stones along the shore.
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9fd8e8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85, flatShading: true, emissive: 0x11303a });
+    for (let i = 0; i < 26; i++) {
+      const x = (rng() - 0.5) * 90;
+      const z = (rng() - 0.5) * 90;
+      const h = terrainFn(x, z);
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.25 + rng() * 0.3, 0.35 + rng() * 0.4, 4), glassMat);
+      shard.position.set(x, h + 0.12, z);
+      shard.rotation.set(rng() - 0.5, rng() * Math.PI, rng() - 0.5);
+      root.add(shard);
+    }
+    // Tide pools near the shore spikes.
+    const pool = makeWaterMaterial(0x0d3a4a, 0x2a7a8a, 0x9fc8d8, 0xd8ecf0);
+    genericWater = genericWater ?? pool;
+    const poolMesh = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), genericWater.material);
+    poolMesh.rotation.x = -Math.PI / 2;
+    poolMesh.position.set(-45, terrainFn(-45, -40) + 0.35, -40);
+    root.add(poolMesh);
   }
 
   // still quarter: stone pillars
@@ -1079,11 +1335,40 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       const x = (rng() - 0.5) * 60;
       const z = (rng() - 0.5) * 60;
       const h = terrainFn(x, z);
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 2 + rng() * 2, 6), stoneMat);
-      pillar.position.set(x, h + 1, z);
-      pillar.castShadow = true;
+      const pillar = new THREE.Group();
+      pillar.position.set(x, h, z);
+      pillar.rotation.y = rng() * Math.PI;
+      const ph = 2 + rng() * 2;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 1.2), stoneMat);
+      base.position.y = 0.2; base.castShadow = true; base.receiveShadow = true;
+      pillar.add(base);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, ph, 8), stoneMat);
+      shaft.position.y = 0.4 + ph / 2; shaft.castShadow = true;
+      pillar.add(shaft);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), stoneMat);
+      cap.position.y = 0.4 + ph + 0.17; cap.castShadow = true;
+      pillar.add(cap);
+      // Some pillars are broken short.
+      if (rng() > 0.6) {
+        shaft.scale.y = 0.45;
+        shaft.position.y = 0.4 + ph * 0.225;
+        cap.visible = false;
+      }
       root.add(pillar);
       obstacles.push({ x, z, r: 0.7 });
+    }
+    // Orderly stone blocks: the Quarter is built in straight lines.
+    const blockMat = new THREE.MeshStandardMaterial({ color: 0x8a8a92, roughness: 0.95, flatShading: true });
+    for (let i = 0; i < 8; i++) {
+      const x = -24 + i * 7;
+      const z = -22 - (i % 2) * 4;
+      const h = terrainFn(x, z);
+      const block = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2 + rng(), 1.6), blockMat);
+      block.position.set(x, h + 0.6, z);
+      block.rotation.y = (rng() - 0.5) * 0.12;
+      block.castShadow = true; block.receiveShadow = true;
+      root.add(block);
+      obstacles.push({ x, z, r: 1.2 });
     }
   }
 
@@ -1188,12 +1473,108 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     root.add(top);
   }
 
+  // Instanced vegetation: grass tufts, leafy bushes and flowers.
+  // Counts come from the quality preset; interiors and the vault get none.
+  const vegScatter = (regions: string[]) => !isInteriorLike && regions.includes(regionId);
+  const dummyVeg = new THREE.Object3D();
+  let grassInst: THREE.InstancedMesh | null = null;
+  if (vegScatter(['emerald_canopy', 'tideglass_coast', 'split_mesa', 'ash_silt_reach'])) {
+    const tuft = new THREE.Group();
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+    for (let i = 0; i < 3; i++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.45, 3), bladeMat);
+      blade.position.set((rng() - 0.5) * 0.16, 0.22, (rng() - 0.5) * 0.16);
+      blade.rotation.set((rng() - 0.5) * 0.3, rng() * Math.PI, (rng() - 0.5) * 0.3);
+      tuft.add(blade);
+    }
+    // Instancing needs one geometry: merge the three blades manually.
+    const parts: THREE.BufferGeometry[] = [];
+    tuft.children.forEach((ch) => {
+      if (ch instanceof THREE.Mesh) {
+        const g = ch.geometry.clone();
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(ch.position.x, ch.position.y, ch.position.z),
+          new THREE.Quaternion().setFromEuler(ch.rotation),
+          ch.scale.clone(),
+        );
+        g.applyMatrix4(m);
+        parts.push(g.index ? g.toNonIndexed() : g);
+      }
+    });
+    const tuftGeo = mergeParts(parts);
+    const isCoast = regionId === 'tideglass_coast';
+    const baseColor = isCoast ? new THREE.Color(0xb8a888) : regionId === 'split_mesa' ? new THREE.Color(0x9a8a5a) : new THREE.Color(0x5a9a58);
+    grassInst = new THREE.InstancedMesh(tuftGeo, bladeMat, quality.grass);
+    const tc = new THREE.Color();
+    let gi = 0; let gGuard = 0;
+    while (gi < quality.grass && gGuard < quality.grass * 14) {
+      gGuard++;
+      const x = (rng() - 0.5) * size * 0.85;
+      const z = (rng() - 0.5) * size * 0.85;
+      const h = terrainFn(x, z);
+      if (isCoast && h < -0.1) continue; // keep grass out of the water
+      dummyVeg.position.set(x, h, z);
+      dummyVeg.rotation.set(0, rng() * Math.PI * 2, 0);
+      const s = 0.8 + rng() * 0.9;
+      dummyVeg.scale.set(s, s, s);
+      dummyVeg.updateMatrix();
+      grassInst.setMatrixAt(gi, dummyVeg.matrix);
+      tc.copy(baseColor).offsetHSL((rng() - 0.5) * 0.03, 0, (rng() - 0.5) * 0.12);
+      grassInst.setColorAt(gi, tc);
+      gi++;
+    }
+    grassInst.count = gi;
+    root.add(grassInst);
+
+    // Bushes: two shades of leafy blobs.
+    const bushCount = quality.bushes;
+    const bushGeo = new THREE.SphereGeometry(0.7, 7, 6);
+    const bushMat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
+    const bushes = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
+    const bushDark = new THREE.Color(regionId === 'emerald_canopy' ? 0x2e6b3e : regionId === 'tideglass_coast' ? 0x7a8a6a : 0x8a7a4a);
+    const bushLight = new THREE.Color(regionId === 'emerald_canopy' ? 0x5a9a58 : regionId === 'tideglass_coast' ? 0xa8b898 : 0xa8986a);
+    for (let i = 0; i < bushCount; i++) {
+      const x = (rng() - 0.5) * size * 0.8;
+      const z = (rng() - 0.5) * size * 0.8;
+      const h = terrainFn(x, z);
+      dummyVeg.position.set(x, h + 0.45, z);
+      dummyVeg.rotation.set(0, rng() * Math.PI * 2, 0);
+      const s = 0.8 + rng() * 1.1;
+      dummyVeg.scale.set(s, s * 0.75, s);
+      dummyVeg.updateMatrix();
+      bushes.setMatrixAt(i, dummyVeg.matrix);
+      bushes.setColorAt(i, bushDark.clone().lerp(bushLight, rng()));
+    }
+    root.add(bushes);
+
+    // Flowers: little bright heads (canopy and coast only).
+    if (regionId === 'emerald_canopy' || regionId === 'tideglass_coast') {
+      const flGeo = new THREE.SphereGeometry(0.12, 6, 5);
+      const flMat = new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0x221108 });
+      const flowers = new THREE.InstancedMesh(flGeo, flMat, quality.flowers);
+      const palette = [new THREE.Color(0xf2c94c), new THREE.Color(0xf28ab2), new THREE.Color(0xf2f0e0), new THREE.Color(0xd86a4a)];
+      for (let i = 0; i < quality.flowers; i++) {
+        const x = (rng() - 0.5) * size * 0.8;
+        const z = (rng() - 0.5) * size * 0.8;
+        const h = terrainFn(x, z);
+        dummyVeg.position.set(x, h + 0.3 + rng() * 0.2, z);
+        dummyVeg.rotation.set(0, 0, 0);
+        const s = 0.8 + rng() * 0.7;
+        dummyVeg.scale.set(s, s, s);
+        dummyVeg.updateMatrix();
+        flowers.setMatrixAt(i, dummyVeg.matrix);
+        flowers.setColorAt(i, palette[Math.floor(rng() * palette.length)]);
+      }
+      root.add(flowers);
+    }
+  }
+
   // water mesh (handle null)
   if (!water) {
     water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ visible: false }));
   }
 
-  const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.1, 0.3, 3), new THREE.MeshStandardMaterial({ color: P.ground[1] }), 0);
+  const grass = grassInst ?? new THREE.InstancedMesh(new THREE.ConeGeometry(0.1, 0.3, 3), new THREE.MeshStandardMaterial({ color: P.ground[1] }), 0);
   root.add(grass);
 
   const world: World = {
@@ -1219,6 +1600,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     setPhase(_p: DayPhase) {},
     applyQuality(_q: QualitySettings) {},
     update(_t: number, _camera: THREE.Camera) {
+    if (genericWater) genericWater.uniforms.uTime.value = _t;
     // perf culling: hide decor farther than 55 units from the camera
     const cp = _camera && 'position' in _camera ? (_camera as THREE.Camera).position : null;
     for (const o of cullables) {

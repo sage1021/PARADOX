@@ -15,6 +15,10 @@ export interface CharacterRig {
   legR: THREE.Group;
   weapon: THREE.Group;
   accent: THREE.Color;
+  elbowL?: THREE.Group;
+  elbowR?: THREE.Group;
+  kneeL?: THREE.Group;
+  kneeR?: THREE.Group;
 }
 
 const SKIN = 0xe6ccb5;
@@ -34,6 +38,35 @@ function cyl(top: number, bottom: number, h: number, material: THREE.Material, s
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, seg), material);
   mesh.castShadow = true;
   return mesh;
+}
+
+function forearm(colorSkin: number, coatMat: THREE.Material, shinLen: number, thickness: number): THREE.Group {
+  const g = new THREE.Group();
+  const fore = new THREE.Mesh(
+    new THREE.CapsuleGeometry(thickness * 0.82, Math.max(0.03, shinLen - thickness * 1.6), 4, 10),
+    coatMat,
+  );
+  fore.position.y = -shinLen / 2;
+  fore.castShadow = true;
+  g.add(fore);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(thickness * 0.72, 10, 8), mat(colorSkin, { roughness: 0.7, flatShading: false }));
+  hand.scale.set(1, 0.9, 1.12);
+  hand.position.y = -shinLen;
+  hand.castShadow = true;
+  g.add(hand);
+  return g;
+}
+
+function shin(matLower: THREE.Material, shinLen: number, thickness: number): THREE.Group {
+  const g = new THREE.Group();
+  const lower = new THREE.Mesh(
+    new THREE.CapsuleGeometry(thickness * 0.85, Math.max(0.03, shinLen - thickness * 1.7), 4, 10),
+    matLower,
+  );
+  lower.position.y = -shinLen / 2;
+  lower.castShadow = true;
+  g.add(lower);
+  return g;
 }
 
 function limb(material: THREE.Material, length: number, thickness: number, hand?: { color: number; radius: number }): THREE.Group {
@@ -239,17 +272,31 @@ export function buildCharacter(id: CharId): CharacterRig {
   collar.rotation.x = Math.PI / 2;
   torso.add(collar);
 
+  // Per-character clothing. Small parts only; the silhouette stays the same.
   if (id === 'jon') {
-    const lapel = box(0.09, 0.4, 0.02, innerMat, 0.33, 0.232);
-    lapel.rotation.z = -0.02;
-    torso.add(lapel);
+    // Open shirt panel down the front.
+    const shirt = box(0.16, 0.42, 0.02, innerMat, 0.34, 0.238);
+    torso.add(shirt);
+    // Two lapels framing the shirt.
+    for (const s of [-1, 1]) {
+      const lapel = box(0.07, 0.34, 0.02, innerMat, 0.36, 0.23);
+      lapel.position.x = s * 0.11;
+      lapel.rotation.z = s * 0.22;
+      torso.add(lapel);
+    }
+    // Scarf: ring at the neck plus a hanging tail down the back-left.
     const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.034, 6, 16), accentMat);
     scarf.position.y = 0.615;
     scarf.rotation.x = Math.PI / 2;
     torso.add(scarf);
+    const tail = box(0.07, 0.3, 0.02, accentMat, 0.42, -0.19);
+    tail.rotation.x = 0.1; tail.rotation.z = 0.15;
+    torso.add(tail);
+    // Pendant ring on the chest.
     const pendant = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 4, 10), mat(0xe2cfa6, { metalness: 0.45, roughness: 0.4 }));
-    pendant.position.set(0, 0.4, 0.238);
+    pendant.position.set(0, 0.4, 0.24);
     torso.add(pendant);
+    // Long coat tails at the back.
     const tails = box(0.44, 0.5, 0.1, coatMat, -0.06, -0.16);
     tails.rotation.x = -0.06;
     hips.add(tails);
@@ -260,23 +307,49 @@ export function buildCharacter(id: CharId): CharacterRig {
   } else if (id === 'vivian') {
     const inner2 = box(0.26, 0.36, 0.03, innerMat, 0.16, 0.218);
     torso.add(inner2);
+    // Belt with a small buckle.
     const belt = box(0.42, 0.05, 0.32, mat(0x1c2a2e), 0.02, 0);
     torso.add(belt);
+    const buckle = box(0.07, 0.04, 0.015, mat(0xe2cfa6, { metalness: 0.5, roughness: 0.35 }), 0.02, 0.165);
+    torso.add(buckle);
+    // Brooch above, hanging from a thin chain.
     const brooch = new THREE.Mesh(new THREE.OctahedronGeometry(0.055), accentMat);
     brooch.position.set(0.1, 0.36, 0.19);
     torso.add(brooch);
+    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 4, 12), mat(0x9a9aa2, { metalness: 0.7, roughness: 0.3 }));
+    chain.position.set(0.1, 0.45, 0.19);
+    torso.add(chain);
+    // Book holster hanging on the left hip.
+    const holster = box(0.16, 0.22, 0.08, mat(0x6b4a32, { roughness: 0.8 }), -0.08, -0.02);
+    holster.position.x = -0.26;
+    holster.rotation.z = 0.08;
+    hips.add(holster);
+    const bookTop = box(0.14, 0.05, 0.07, mat(0xe8e2d2, { roughness: 0.7 }), -0.08, -0.02);
+    bookTop.position.x = -0.26; bookTop.position.y = 0.045;
+    hips.add(bookTop);
     const skirt = box(0.42, 0.46, 0.1, coatMat, -0.18, -0.15);
     skirt.rotation.x = -0.08;
     hips.add(skirt);
   } else {
     const drape = box(0.3, 0.58, 0.03, innerMat, 0.2, 0.218);
     torso.add(drape);
-    const sash = box(0.4, 0.06, 0.3, mat(0x4a4f58), 0.0, 0);
+    // Cross sash over the chest.
+    const sash = box(0.4, 0.07, 0.3, mat(0x4a4f58), 0.28, 0);
+    sash.rotation.z = 0.5;
     torso.add(sash);
+    const beltSm = box(0.4, 0.05, 0.3, mat(0x3a3d44), 0.0, 0);
+    torso.add(beltSm);
     const lower = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.62, 6, 1, true), coatMat);
     lower.position.y = -0.28;
     lower.castShadow = true;
     hips.add(lower);
+    // Two hanging veil ribbons at the back of the neck.
+    for (const s of [-1, 1]) {
+      const ribbon = box(0.045, 0.34, 0.015, mat(0x565e66, { roughness: 0.75 }), 0.32, -0.17);
+      ribbon.position.x = s * 0.07;
+      ribbon.rotation.x = 0.12;
+      torso.add(ribbon);
+    }
   }
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8), mat(skin, { roughness: 0.7, flatShading: false }));
@@ -287,35 +360,67 @@ export function buildCharacter(id: CharId): CharacterRig {
   head.position.y = 0.74;
   torso.add(head);
 
-  const armL = limb(coatMat, 0.58, 0.075, { color: skin, radius: 0.052 });
-  armL.position.set(-0.235, 0.56, 0);
-  torso.add(armL);
-  const armR = limb(coatMat, 0.58, 0.075, { color: skin, radius: 0.052 });
-  armR.position.set(0.235, 0.56, 0);
-  torso.add(armR);
+  // Two-segment arms: upper arm + elbow group + forearm with hand.
+  const upperLen = 0.3;
+  const foreLen = 0.28;
+  const mkArm = (side: number) => {
+    const upper = new THREE.Group();
+    const upperMesh = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.072, Math.max(0.04, upperLen - 0.14), 4, 10),
+      coatMat,
+    );
+    upperMesh.position.y = -upperLen / 2;
+    upperMesh.castShadow = true;
+    upper.add(upperMesh);
+    const elbow = new THREE.Group();
+    elbow.position.y = -upperLen;
+    upper.add(elbow);
+    elbow.add(forearm(skin, coatMat, foreLen, 0.072));
+    upper.position.set(side * 0.235, 0.56, 0);
+    torso.add(upper);
+    return { upper, elbow };
+  };
+  const { upper: armL, elbow: elbowL } = mkArm(-1);
+  const { upper: armR, elbow: elbowR } = mkArm(1);
 
+  // Wide sleeves for Yu hang from the upper arms.
   if (id === 'yu') {
-    const sleeveL = cyl(0.15, 0.09, 0.42, coatMat, 5);
-    sleeveL.position.y = -0.3;
-    armL.add(sleeveL);
-    const sleeveR = cyl(0.15, 0.09, 0.42, coatMat, 5);
-    sleeveR.position.y = -0.3;
-    armR.add(sleeveR);
+    const sleeveMat = mat(0x2c3036, { roughness: 0.85, flatShading: false });
+    for (const arm of [armL, armR]) {
+      const sleeve = cyl(0.13, 0.2, 0.34, sleeveMat, 8);
+      sleeve.position.y = -0.18;
+      arm.add(sleeve);
+    }
   }
 
   const legMat = id === 'jon' ? mat(0x4a4d54, { flatShading: false, roughness: 0.82 }) : mat(0x3a3d42, { flatShading: false, roughness: 0.82 });
   const bootMat = mat(0x24262a, { roughness: 0.55, metalness: 0.15 });
-  const legL = limb(legMat, 0.88, 0.095);
-  legL.position.set(-0.13, 0, 0);
-  hips.add(legL);
-  const legR = limb(legMat, 0.88, 0.095);
-  legR.position.set(0.13, 0, 0);
-  hips.add(legR);
-
-  for (const leg of [legL, legR]) {
-    const boot = box(0.16, 0.12, 0.26, bootMat, -0.85, 0.05);
-    leg.add(boot);
-  }
+  const thighLen = 0.44;
+  const shinLen = 0.44;
+  const mkLeg = (side: number) => {
+    const thigh = new THREE.Group();
+    const thighMesh = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.095, Math.max(0.05, thighLen - 0.19), 4, 10),
+      legMat,
+    );
+    thighMesh.position.y = -thighLen / 2;
+    thighMesh.castShadow = true;
+    thigh.add(thighMesh);
+    const knee = new THREE.Group();
+    knee.position.y = -thighLen;
+    thigh.add(knee);
+    knee.add(shin(legMat, shinLen, 0.08));
+    // Boot on the shin end: foot points forward (+z).
+    const boot = box(0.16, 0.12, 0.27, bootMat, -shinLen + 0.02, 0.055);
+    knee.add(boot);
+    const cuff = box(0.19, 0.1, 0.19, bootMat, -shinLen + 0.12, 0);
+    knee.add(cuff);
+    thigh.position.set(side * 0.13, 0, 0);
+    hips.add(thigh);
+    return { thigh, knee };
+  };
+  const { thigh: legL, knee: kneeL } = mkLeg(-1);
+  const { thigh: legR, knee: kneeR } = mkLeg(1);
 
   const weapon = new THREE.Group();
   if (id === 'jon') {
@@ -350,7 +455,7 @@ export function buildCharacter(id: CharId): CharacterRig {
   }
 
   root.scale.setScalar(scale);
-  return { id, root, body, hips, torso, head, armL, armR, legL, legR, weapon, accent: new THREE.Color(accent) };
+  return { id, root, body, hips, torso, head, armL, armR, legL, legR, weapon, accent: new THREE.Color(accent), elbowL, elbowR, kneeL, kneeR };
 }
 
 export interface CharacterPose {
@@ -369,31 +474,67 @@ export function animateCharacter(rig: CharacterRig, pose: CharacterPose): void {
   const swing = moving ? Math.min(1, speed / 6) * (running ? 0.85 : 0.5) : 0;
   const phase = time * walkRate;
 
+  // Body bob: hard landing on each step while moving, soft breath while idle.
+  const bob = moving
+    ? Math.abs(Math.sin(phase)) * 0.055
+    : Math.sin(time * 1.7) * 0.012;
+
   if (dodge > 0) {
-    rig.body.rotation.x = -0.9 * Math.min(1, dodge * 4);
-    rig.body.position.y = Math.sin((1 - dodge) * Math.PI) * 0.35;
+    const d = Math.min(1, dodge * 4);
+    rig.body.rotation.x = -0.9 * d;
+    rig.body.position.y = Math.sin(Math.min(1, 1 - dodge) * Math.PI) * 0.35;
   } else {
     rig.body.rotation.x = hit > 0 ? -0.28 * Math.min(1, hit * 4) : 0;
-    rig.body.position.y = moving ? Math.abs(Math.sin(phase)) * 0.045 : Math.sin(time * 1.7) * 0.012;
+    rig.body.position.y = bob;
   }
 
-  rig.legL.rotation.x = Math.sin(phase) * swing;
-  rig.legR.rotation.x = -Math.sin(phase) * swing;
-  rig.armL.rotation.x = -Math.sin(phase) * swing * 0.8;
-  rig.armR.rotation.x = Math.sin(phase) * swing * 0.55 + (hit > 0 ? -0.5 * hit : 0);
+  // Legs: thigh swing plus a knee that bends on the lift.
+  const s = Math.sin(phase);
+  rig.legL.rotation.x = s * swing;
+  rig.legR.rotation.x = -s * swing;
+  if (rig.kneeL) rig.kneeL.rotation.x = Math.max(0, -Math.sin(phase)) * swing * 0.6 + (dodge > 0 ? 0.5 : 0);
+  if (rig.kneeR) rig.kneeR.rotation.x = Math.max(0, Math.sin(phase)) * swing * 0.6 + (dodge > 0 ? 0.5 : 0);
 
-  rig.torso.rotation.y = Math.sin(phase) * swing * 0.18;
+  // Arms swing opposite the leg on the same side; elbows bend forward.
+  const idleSway = moving ? 0 : Math.sin(time * 1.7) * 0.04;
+  rig.armL.rotation.x = -s * swing * 0.8 + idleSway;
+  rig.armR.rotation.x = s * swing * 0.55 + idleSway + (hit > 0 ? -0.5 * hit : 0);
+  if (rig.elbowL) rig.elbowL.rotation.x = -0.25 - (moving ? Math.abs(Math.sin(phase)) * 0.35 : 0.1);
+  if (rig.elbowR) rig.elbowR.rotation.x = -0.25 - (hit > 0 ? 0.4 * hit : 0);
+
+  // Torso counter-rotates and leans forward a touch while running.
+  rig.torso.rotation.y = s * swing * 0.18;
+  rig.torso.rotation.x = moving ? (running ? 0.16 : 0.1) : 0;
   rig.head.rotation.y = Math.sin(time * 0.6) * 0.12;
+  rig.head.rotation.x = moving ? (running ? -0.08 : 0) : Math.sin(time * 0.9) * 0.03;
 
   if (attacking > 0) {
+    // Three beats: wind-up, strike, recover. attacking counts down from ~1.
     const p = 1 - attacking;
-    const arc = Math.sin(Math.min(1, p * 1.6) * Math.PI);
-    rig.armR.rotation.x = -2.1 * arc;
-    rig.armR.rotation.z = -0.35 * arc;
+    let arc: number;
+    let wind: number;
+    if (p < 0.3) {
+      wind = p / 0.3;
+      arc = -0.5 * wind;
+    } else if (p < 0.55) {
+      const q = (p - 0.3) / 0.25;
+      arc = -0.5 + q * 1.5;
+      wind = 1 - q;
+    } else {
+      arc = 1 - (p - 0.55) / 0.45;
+      wind = 0;
+    }
+    rig.armR.rotation.x = -2.1 * Math.max(0, arc) + 0.6 * wind;
+    rig.armR.rotation.z = -0.35 * Math.max(0, arc);
     rig.torso.rotation.y = -0.45 * arc;
     rig.legR.rotation.x = 0.2 * arc;
+    if (rig.elbowR) rig.elbowR.rotation.x = -0.3 - (p < 0.3 ? 0.5 * wind : 1.1 * Math.max(0, arc));
   } else {
     rig.armR.rotation.z = 0;
+    if (rig.elbowR) {
+      const base = -0.25 - (moving ? Math.abs(Math.sin(phase)) * 0.3 : 0.1);
+      rig.elbowR.rotation.x = base;
+    }
   }
 
   if (rig.id === 'yu') {
