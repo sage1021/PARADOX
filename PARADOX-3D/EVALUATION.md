@@ -180,15 +180,96 @@ to test a rule change.
   save/reload restores currentRegion = emerald_canopy.
 - Console: no errors seen in tested flows.
 
-### Known issues / limits
+### Round 2 — gap closure (interiors, locked passage, culling, screenshots)
 
-- Generic regions have no camp or villagers (only Ash-Silt Reach does).
-- No interiors beyond the dungeon (no houses/shops enterable yet).
-- No LOD or occlusion culling beyond palm proxy; performance not benchmarked
-  on real hardware.
+#### Implemented
+
+- Enterable interiors (region-as-interior, same `enterRegion` path):
+  - Camp Hut (`interior_camp_hut`): door at the Ash-Silt camp (-10.6, 2.6),
+    walls with a door gap, table, bed, crate, warm point light (`world.ts`).
+  - Archive Reading Room (`interior_archive_reading_room`): door in the Still
+    Quarter (8, 62), shelves, cool light.
+  - Doors are `interactables` on the region defs: prompt `E — ENTER ...`,
+    exit gateways return to the exact door position. Discovery and
+    `currentRegion` persist like outdoor regions.
+- Dungeon locked passage (Buried Archive → Archive Vault):
+  - Vault gate at the chest (0, 10) is locked until the Archive Key is taken
+    at the southeast corner (10, 10). Prompt shows
+    `LOCKED — FIND THE ARCHIVE KEY (southeast corner)` without the key, and
+    `E — OPEN VAULT GATE` with it.
+  - Key state: `item_archive_key` in shared items (new `SHARED_ITEM_DEFS`
+    entry in `content.ts`), flags `key_archive_taken` /
+    `archive_vault_unlocked`; both saved immediately on pickup/unlock.
+  - Vault (`dungeon_archive_vault`) is a sub-dungeon region: shelves, a gold
+    core on a pedestal, one hunter, exit gateway back to the Archive.
+  - No new lore was invented; the gate/key names reuse the existing
+    "Buried Archive" dungeon naming.
+- Performance culling:
+  - Generic-region decor inside interiors/vault (tables, beds, shelves, core)
+    is tracked in a `cullables` list in `buildGenericRegion` and hidden when
+    more than 55 units from the camera (`World.update`).
+  - Non-boss enemies more than 46 units from the player are hidden and skip
+    AI (`updateEnemies` in `game.ts`); they are never culled near or in combat
+    range, and the boss is exempt.
+  - Villagers more than 42 units away are hidden and skip update
+    (`updateVillagers` path in `game.ts`).
+  - Palm LOD (detail/proxy at 46 units) in Ash-Silt continues to apply.
+  - Only the active region is in the scene, so off-region geometry costs
+    nothing.
+
+#### Tested (cloud browser, LOW quality)
+
+- Build/typecheck: `./node_modules/.bin/tsc --noEmit` exit 0;
+  `npm run build` exit 0 (chunk >500 kB warning only).
+- Camp hut: teleport to door → prompt `E — ENTER CAMP HUT` → `interact()` →
+  `interior_camp_hut`; exit gateway → back at the door in Ash-Silt Reach.
+- Reading room: Still Quarter door → `E — ENTER READING ROOM` →
+  `interior_archive_reading_room`; exit → `still_quarter`.
+- Locked passage: at the gate without the key the prompt is the LOCKED text
+  and `interact()` keeps the player in `dungeon_buried_archive`; key pickup
+  at (10, 10) sets `hasVaultKey() == true`; gate prompt becomes
+  `E — OPEN VAULT GATE`; `interact()` enters `dungeon_archive_vault` and
+  sets `archive_vault_unlocked = true`.
+- Save persistence: after saving inside the vault and reloading the page,
+  Continue restores `vaultUnlocked == true`, the key still owned, and
+  `discoveredRegions` length 7 (Ash-Silt, Archive, both interiors, vault,
+  plus earlier discoveries). Note: the restored current region was
+  Ash-Silt, not the vault's spawn — `loadState` re-enters the saved region
+  only when it differs from the boot region; entering the vault again
+  through the gate works immediately because the unlock flag persisted.
+- Culling: at Ash-Silt (52, 52) after settling, villagers visible 0/6 and
+  enemies visible 0/3 (all beyond the cull radii); near the camp they are
+  visible. Vault/emerald/mesa renders read about 6.7k tris, 66–69 calls on
+  LOW in the cloud browser (software renderer, ~8–17 fps — not
+  representative of real hardware).
+
+#### Screenshots (this round, `qa/`)
+
+- `qa/interior-hut-3d.png` — Camp Hut interior (16 fps, 5.8k tris, LOW).
+- `qa/interior-reading-3d.png` — Archive Reading Room (17 fps, 5.8k tris).
+- `qa/vault-3d.png` — Archive Vault (10 fps, 6.7k tris).
+- `qa/dungeon-locked-gate-3d.png` — LOCKED prompt at the vault gate.
+- `qa/world-map-3d.png` — World map listing interiors and the vault.
+
+#### Camera note
+
+- Interiors exposed a defect: the orbit camera sat outside the room walls
+  and walls hid the player. Fixed in `updateCamera`: inside interior/vault
+  regions the camera pulls in and up (offset -3.5, +7, -5.5) and looks at
+  the player, so the room renders instead of a black wall. Interior
+  lighting was also raised (sun/hemi/ambient) after the first vault shot
+  came out near-black.
+
+### Known issues / limits (remaining)
+
+- Generic regions still have no camp or villagers (only Ash-Silt Reach does).
+- No LOD beyond the palm proxy and the distance culling above; no benchmark
+  on real hardware (cloud browser is software-rendered).
 - Region terrain uses the same noise helpers; visual identity is basic.
-- Dungeon has no locked passages or puzzles yet.
 - Tideglass Coast water is a flat plane, not the custom shader.
-- Still Quarter has no buildings.
-- No world-map click-to-travel; travel is on foot via gateways.
-- Save still cadence-based (15 s).
+- Still Quarter has no buildings beyond pillars and the reading-room block.
+- No world-map click-to-travel; travel is on foot via gateways and doors.
+- Save still cadence-based (15 s) for general progress; key/unlock events
+  save immediately.
+- Load quirk above: Continue after saving inside the vault boots Ash-Silt
+  Reach (flags/key persist) rather than the vault spawn.

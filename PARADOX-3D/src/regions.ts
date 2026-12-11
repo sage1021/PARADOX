@@ -4,7 +4,10 @@ export type RegionId =
   | 'split_mesa'
   | 'tideglass_coast'
   | 'still_quarter'
-  | 'dungeon_buried_archive';
+  | 'dungeon_buried_archive'
+  | 'interior_camp_hut'
+  | 'interior_archive_reading_room'
+  | 'dungeon_archive_vault';
 
 export interface Gateway {
   x: number;
@@ -33,6 +36,14 @@ export interface RegionDef {
   gateways: Gateway[];
   landmarks: Landmark[];
   enemies: Array<{ kind: 'drone' | 'hunter' | 'warden'; x: number; z: number }>;
+  interactables?: Array<{
+    id: string;
+    x: number; z: number; r: number;
+    label: string;
+    kind: 'door';
+    target: RegionId;
+    spawnX: number; spawnZ: number;
+  }>;
 }
 
 export const REGION_DEFS: Record<RegionId, RegionDef> = {
@@ -57,6 +68,9 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
       { kind: 'drone', x: 14, z: 4 },
       { kind: 'drone', x: 11, z: 15 },
       { kind: 'hunter', x: 18, z: 10 },
+    ],
+    interactables: [
+      { id: 'camp_hut_door', x: -10.6, z: 2.6, r: 2.2, label: 'ENTER CAMP HUT', kind: 'door', target: 'interior_camp_hut', spawnX: 0, spawnZ: 8 },
     ],
   },
   emerald_canopy: {
@@ -126,6 +140,9 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
       { id: 'quarter_archive', name: 'The Archive', x: 8, z: 62, r: 5 },
     ],
     enemies: [],
+    interactables: [
+      { id: 'reading_room_door', x: 8, z: 62, r: 3, label: 'ENTER READING ROOM', kind: 'door', target: 'interior_archive_reading_room', spawnX: 0, spawnZ: 8 },
+    ],
   },
   dungeon_buried_archive: {
     id: 'dungeon_buried_archive',
@@ -144,6 +161,36 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
       { kind: 'hunter', x: 8, z: 4 },
     ],
   },
+  interior_camp_hut: {
+    id: 'interior_camp_hut',
+    name: 'Camp Hut',
+    subtitle: 'Interior by the oasis',
+    isDungeon: false,
+    spawn: { x: 0, z: 8 },
+    gateways: [{ x: 0, z: 10, r: 2.5, label: 'EXIT CAMP HUT', target: 'ash_silt_reach', spawnX: -10.6, spawnZ: 2.6 }],
+    landmarks: [{ id: 'hut_table', name: 'Camp Hut Table', x: 0, z: 0, r: 3 }],
+    enemies: [],
+  },
+  interior_archive_reading_room: {
+    id: 'interior_archive_reading_room',
+    name: 'Archive Reading Room',
+    subtitle: 'Interior in the Still Quarter',
+    isDungeon: false,
+    spawn: { x: 0, z: 8 },
+    gateways: [{ x: 0, z: 10, r: 2.5, label: 'EXIT READING ROOM', target: 'still_quarter', spawnX: 8, spawnZ: 62 }],
+    landmarks: [{ id: 'reading_shelf', name: 'Reading Shelf', x: 0, z: 0, r: 3 }],
+    enemies: [],
+  },
+  dungeon_archive_vault: {
+    id: 'dungeon_archive_vault',
+    name: 'Archive Vault',
+    subtitle: 'Locked chamber below the Buried Archive',
+    isDungeon: true,
+    spawn: { x: 0, z: -6 },
+    gateways: [{ x: 0, z: -8, r: 2.5, label: 'BACK TO BURIED ARCHIVE', target: 'dungeon_buried_archive', spawnX: 0, spawnZ: 10 }],
+    landmarks: [{ id: 'vault_core', name: 'Vault Core', x: 0, z: 6, r: 4 }],
+    enemies: [{ kind: 'hunter', x: 6, z: 2 }],
+  },
 };
 
 export const ALL_REGIONS: RegionId[] = [
@@ -152,6 +199,9 @@ export const ALL_REGIONS: RegionId[] = [
   'split_mesa',
   'tideglass_coast',
   'still_quarter',
+  'interior_camp_hut',
+  'interior_archive_reading_room',
+  'dungeon_archive_vault',
 ];
 
 export function regionDef(id: RegionId): RegionDef {

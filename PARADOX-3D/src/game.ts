@@ -16,6 +16,7 @@ import { CHAR_STATS } from './stats';
 import { EventBus } from './events';
 import { GameState } from './state';
 import { effectiveStats } from './stats';
+import { saveGame } from './save';
 
 export type Mode = 'menu' | 'play';
 
@@ -360,7 +361,7 @@ export class SliceGame {
     return this.world.terrainHeight(x, z);
   }
 
-  enterRegion(id: RegionId): void {
+  enterRegion(id: RegionId, spawnX?: number, spawnZ?: number): void {
     if (id === this.currentRegion) return;
     // remove current world
     this.scene.remove(this.world.root);
@@ -390,7 +391,9 @@ export class SliceGame {
     this.spawnRegionEnemies(id);
     // teleport to spawn
     const def = regionDef(id);
-    this.pos.set(def.spawn.x, this.terrain(def.spawn.x, def.spawn.z), def.spawn.z);
+    const sx = spawnX ?? def.spawn.x;
+    const sz = spawnZ ?? def.spawn.z;
+    this.pos.set(sx, this.terrain(sx, sz), sz);
     this.playerGroup.position.copy(this.pos);
     this.playerGroup.position.y = this.pos.y;
     // state
@@ -406,6 +409,25 @@ export class SliceGame {
 
   interact(): void {
     if (this.mode !== 'play') return;
+    const it = this.nearInteractable();
+    if (it) { this.enterRegion(it.target, it.spawnX, it.spawnZ); return; }
+    if (this.currentRegion === 'dungeon_buried_archive') {
+      if (this.nearKeyPickup()) {
+        this.state.sharedItems.push({ id: 'item_archive_key', quantity: 1 });
+        this.state.flags.key_archive_taken = true;
+        this.callbacks.onToast('ARCHIVE KEY\nTAKEN — VAULT GATE IS AT THE CHEST (0,10)');
+        saveGame(this.state, 0);
+        return;
+      }
+      if (this.nearVaultGate()) {
+        if (this.hasVaultKey() || this.vaultGateReady()) {
+          this.state.flags.archive_vault_unlocked = true;
+          saveGame(this.state, 0);
+          this.enterRegion('dungeon_archive_vault', 0, -6);
+        } else this.callbacks.onToast('LOCKED\nTHE GATE NEEDS THE ARCHIVE KEY');
+        return;
+      }
+    }
     // Gateway transition.
     const gw = this.nearGateway();
     if (gw) {
@@ -602,7 +624,12 @@ export class SliceGame {
         nearest = i;
       }
     });
-    this.villagers.forEach((v, i) => v.update(dt, time, this.playerGroup.position, i === nearest));
+    this.villagers.forEach((v, i) => {
+      const vd = Math.hypot(v.position.x - this.pos.x, v.position.z - this.pos.z);
+      const vis = vd < 42;
+      if (v.rig.root.visible !== vis) v.rig.root.visible = vis;
+      if (vis) v.update(dt, time, this.playerGroup.position, i === nearest);
+    });
 
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.attackTimer = Math.max(0, this.attackTimer - dt);
@@ -793,6 +820,12 @@ export class SliceGame {
         continue;
       }
 
+      // perf culling: far non-boss enemies hide and skip AI
+      if (!en.isBoss) {
+        const fd = Math.hypot(en.rig.root.position.x - this.pos.x, en.rig.root.position.z - this.pos.z);
+        if (fd > 46) { en.rig.root.visible = false; continue; }
+        en.rig.root.visible = true;
+      }
       en.hit = Math.max(0, en.hit - dt);
       en.cooldown = Math.max(0, en.cooldown - dt);
       en.rig.root.position.addScaledVector(en.knock, dt * 6);
@@ -950,6 +983,15 @@ export class SliceGame {
   }
 
   private updateCamera(dt: number): void {
+    // interiors: pull the camera in and up so walls do not block the view
+    const isInterior =
+      this.currentRegion.startsWith('interior_') || this.currentRegion === 'dungeon_archive_vault';
+    if (isInterior) {
+      const desired = new THREE.Vector3(this.pos.x - 3.5, this.pos.y + 7, this.pos.z - 5.5);
+      this.camera.position.lerp(desired, Math.min(1, dt * 6));
+      this.camera.lookAt(this.pos.x, this.pos.y + 1, this.pos.z);
+      return;
+    }
     const combat = this.enemies.some((e) => e.state !== 'dead' && e.rig.root.position.distanceTo(this.playerGroup.position) < 12);
     const targetDist = this.boss ? this.camDist + 1.6 : combat ? this.camDist + 0.6 : this.camDist;
     const cosPitch = Math.cos(this.camPitch);
@@ -994,10 +1036,39 @@ export class SliceGame {
     return { name: 'SAND-BOUND WARDEN', hp: b.hp, maxHp: b.maxHp, phase2: b.phase2 };
   }
 
+  private nearInteractable(): any | null {
+    const list = (this.world as any).interactables as any[] | undefined;
+    if (!list) return null;
+    for (const it of list) {
+      const d = Math.hypot(it.x - this.pos.x, it.z - this.pos.z);
+      if (d < it.r + 1.6) return it;
+    }
+    return null;
+  }
+  vaultGateReady(): boolean { return !!this.state?.flags?.archive_vault_unlocked; }
+  private nearVaultGate(): boolean {
+    if (this.currentRegion !== 'dungeon_buried_archive') return false;
+    return Math.hypot(0 - this.pos.x, 10 - this.pos.z) <= 3.2;
+  }
+  hasVaultKey(): boolean {
+    return !!this.state?.sharedItems.find((i) => i.id === 'item_archive_key' && i.quantity > 0);
+  }
+  private nearKeyPickup(): boolean {
+    if (this.currentRegion !== 'dungeon_buried_archive') return false;
+    if (this.hasVaultKey() || this.vaultGateReady()) return false;
+    return Math.hypot(10 - this.pos.x, 10 - this.pos.z) <= 3;
+  }
+
   get promptText(): string | null {
     if (this.mode !== 'play') return null;
     const gw = this.nearGateway();
     if (gw) return 'E — ' + gw.label;
+    const it = this.nearInteractable();
+    if (it) return 'E — ' + it.label;
+    if (this.currentRegion === 'dungeon_buried_archive') {
+      if (this.nearVaultGate()) return this.hasVaultKey() || this.vaultGateReady() ? 'E — OPEN VAULT GATE' : 'LOCKED — FIND THE ARCHIVE KEY (southeast corner)';
+      if (this.nearKeyPickup()) return 'E — TAKE ARCHIVE KEY';
+    }
     const villager = this.nearVillager();
     if (villager) return 'E — TALK TO ' + villager.spec.name.toUpperCase();
     const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);

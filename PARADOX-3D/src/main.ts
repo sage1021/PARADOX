@@ -187,7 +187,8 @@ function updateMenuPreview(): void {
 const controlsText = `
   <b>WASD</b> move · <b>SHIFT</b> run · <b>MOUSE RIGHT DRAG</b> orbit · <b>WHEEL</b> zoom<br>
   <b>LMB / J</b> attack · <b>SPACE</b> dodge · <b>Q</b> ability<br>
-  <b>E</b> talk to a villager, or touch the rift at the arena<br>
+  <b>E</b> talk, touch the rift, enter a door, or open a locked gate<br>
+  <b>M</b> world map · <b>I</b> inventory/shop · <b>K</b> quests · <b>C</b> character · <b>R</b> tonic<br>
   <b>1 2 3</b> switch Jon, Vivian, Yu · <b>ESC</b> pause
 `;
 
@@ -238,7 +239,7 @@ function worldMapHtml(): string {
   let html = '<div class="map">';
   html += `<div>Current: ${gameState.currentRegion}</div>`;
   html += '<h3>Regions</h3>';
-  const regions = ['ash_silt_reach','emerald_canopy','split_mesa','tideglass_coast','still_quarter','dungeon_buried_archive'];
+  const regions = ['ash_silt_reach','emerald_canopy','split_mesa','tideglass_coast','still_quarter','dungeon_buried_archive','interior_camp_hut','interior_archive_reading_room','dungeon_archive_vault'];
   for (const r of regions) {
     const discovered = gameState.discoveredRegions.includes(r);
     const cur = gameState.currentRegion === r;

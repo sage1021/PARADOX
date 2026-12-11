@@ -43,6 +43,7 @@ export const EQUIPMENT_CATALOG: Record<string, EquipmentItem> = {
 export const SHARED_ITEM_DEFS: Record<string, SharedItemDef> = {
   item_tonic: { id: 'item_tonic', name: 'Quiet Salt Tonic', category: 'consumable', description: 'Restores 55 HP to the active character.', maxStack: 12, usable: true, healAmount: 55 },
   item_resonance_dust: { id: 'item_resonance_dust', name: 'Anomalous Silt', category: 'resource', description: 'Fine gray-gold dust from stabilized sites.', maxStack: 99 },
+  item_archive_key: { id: 'item_archive_key', name: 'Archive Key', category: 'quest', description: 'Opens the vault gate in the Buried Archive.', maxStack: 1 },
   item_compass: { id: 'item_compass', name: 'Drifting Brass Compass', category: 'quest', description: 'Found in the Forgotten Settlement.', maxStack: 1 },
 };
 

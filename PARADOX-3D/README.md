@@ -64,7 +64,7 @@ water colour and the rift light all change. A toast names each new phase.
 ## Controls
 
 WASD move · Shift run · right-drag orbit · wheel zoom · LMB or J attack · Space
-dodge · Q ability · E talk to a villager or touch the rift · 1 2 3 switch
+dodge · Q ability · E talk, touch the rift, enter a door, or open a locked gate · 1 2 3 switch
 character · I inventory and shop · K quests · C character · M world map · R use tonic · Esc menu.
 
 ## Core systems (Prompt 10)

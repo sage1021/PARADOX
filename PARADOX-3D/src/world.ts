@@ -229,6 +229,7 @@ export interface World {
   obstacles: Obstacle[];
   gateways: Gateway[];
   landmarks: Landmark[];
+  interactables?: Array<{ id: string; x: number; z: number; r: number; label: string; target: string; spawnX: number; spawnZ: number }>;
   terrainHeight(x: number, z: number): number;
   root: THREE.Group;
   phase: DayPhase;
@@ -760,6 +761,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
     root,
     gateways: rd.gateways,
     landmarks: rd.landmarks,
+    interactables: (rd as any).interactables ?? [],
     terrainHeight(x: number, z: number) {
       return terrainHeight(x, z);
     },
@@ -892,6 +894,30 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       water: null,
       terrain: (_x: number, _z: number) => 0.0,
     },
+    interior_camp_hut: {
+      fog: 0x2a2018, fogNear: 6, fogFar: 55,
+      sunColor: 0xffd9a0, sunIntensity: 1.3, hemiSky: 0x8a6a4a, hemiGround: 0x3a2a1c, hemiIntensity: 1.7,
+      ambientColor: 0x6a5240, ambientIntensity: 1.0, background: 0.25,
+      ground: [0x5a4632, 0x6d5740, 0x4a3828, 0x5a4632],
+      water: null,
+      terrain: (_x: number, _z: number) => 0.0,
+    },
+    interior_archive_reading_room: {
+      fog: 0x232838, fogNear: 6, fogFar: 60,
+      sunColor: 0xaac4e8, sunIntensity: 1.3, hemiSky: 0x5a6a92, hemiGround: 0x2c241c, hemiIntensity: 1.7,
+      ambientColor: 0x4a5678, ambientIntensity: 1.0, background: 0.2,
+      ground: [0x4a4038, 0x63564a, 0x383028, 0x4a4038],
+      water: null,
+      terrain: (_x: number, _z: number) => 0.0,
+    },
+    dungeon_archive_vault: {
+      fog: 0x1e2432, fogNear: 6, fogFar: 70,
+      sunColor: 0x7a86b8, sunIntensity: 1.2, hemiSky: 0x4a5678, hemiGround: 0x241e18, hemiIntensity: 1.6,
+      ambientColor: 0x3e4a66, ambientIntensity: 0.9, background: 0.15,
+      ground: [0x322c24, 0x4a4236, 0x26202a, 0x322c24],
+      water: null,
+      terrain: (_x: number, _z: number) => 0.0,
+    },
   };
 
   const P = presets[regionId] ?? presets.emerald_canopy;
@@ -915,8 +941,9 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
   const terrainFn = (x: number, z: number) => P.terrain(x, z);
 
   // terrain mesh
-  const size = regionId === 'dungeon_buried_archive' ? 60 : 140;
-  const segments = regionId === 'dungeon_buried_archive' ? 24 : 72;
+  const isInteriorLike = regionId.startsWith('interior_') || regionId === 'dungeon_archive_vault';
+  const size = isInteriorLike ? 40 : regionId === 'dungeon_buried_archive' ? 60 : 140;
+  const segments = isInteriorLike ? 16 : regionId === 'dungeon_buried_archive' ? 24 : 72;
   const terrainGeo = new THREE.PlaneGeometry(size, size, segments, segments);
   terrainGeo.rotateX(-Math.PI / 2);
   const tpos = terrainGeo.attributes.position;
@@ -1095,6 +1122,58 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     root.add(chest);
   }
 
+  // cullable decor: hidden when far from the player camera position
+  const cullables: THREE.Object3D[] = [];
+
+  // interiors: enclosed room with furniture
+  if (regionId.startsWith('interior_') || regionId === 'dungeon_archive_vault') {
+    const wallMat = new THREE.MeshStandardMaterial({ color: regionId === 'interior_camp_hut' ? 0x6a5138 : 0x4c463e, roughness: 0.9 });
+    const w = 18; const wallH = 4;
+    const mkWall = (px: number, pz: number, sx: number, sz: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, wallH, sz), wallMat);
+      m.position.set(px, wallH / 2, pz); m.castShadow = true; m.receiveShadow = true; root.add(m);
+    };
+    mkWall(0, -w / 2, w, 0.6); mkWall(-w / 2, 0, 0.6, w); mkWall(w / 2, 0, 0.6, w);
+    mkWall(-w / 4 - 1, w / 2, w / 2 - 2, 0.6); mkWall(w / 4 + 1, w / 2, w / 2 - 2, 0.6); // door gap at centre
+    const floorGlow = new THREE.PointLight(0xffc473, 40, 24, 1.2);
+    floorGlow.position.set(0, 2.4, 0); root.add(floorGlow);
+    if (regionId === 'interior_camp_hut') {
+      const wood = new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.85 });
+      const table = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.15, 1.2), wood);
+      table.position.set(0, 0.8, -2); table.castShadow = true; root.add(table); cullables.push(table);
+      for (const [lx, lz] of [[-1, -2.5], [1, -2.5], [-1, -1.5], [1, -1.5]] as const) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), wood);
+        leg.position.set(lx, 0.4, lz); root.add(leg);
+      }
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.9 }));
+      bed.position.set(-5.5, 0.25, -3); bed.castShadow = true; root.add(bed); cullables.push(bed);
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), wood);
+      crate.position.set(5, 0.45, -4); crate.castShadow = true; root.add(crate); cullables.push(crate);
+      obstacles.push({ x: 0, z: -2, r: 1.4 }, { x: -5.5, z: -3, r: 1.2 }, { x: 5, z: -4, r: 0.8 });
+    } else {
+      const shelfMat = new THREE.MeshStandardMaterial({ color: regionId === 'dungeon_archive_vault' ? 0x3e4a3a : 0x5a4a38, roughness: 0.9 });
+      for (let i = 0; i < 4; i++) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.6, 3.2), shelfMat);
+        shelf.position.set(-6 + i * 4, 1.3, -6); shelf.castShadow = true; root.add(shelf); cullables.push(shelf);
+        obstacles.push({ x: -6 + i * 4, z: -6, r: 1.2 });
+      }
+      if (regionId === 'dungeon_archive_vault') {
+        const coreMat = new THREE.MeshStandardMaterial({ color: 0xe0b263, metalness: 0.5, roughness: 0.3, emissive: 0x664411 });
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), coreMat);
+        core.position.set(0, 1.4, 6); root.add(core); cullables.push(core);
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 1, 8), shelfMat);
+        ped.position.set(0, 0.5, 6); root.add(ped);
+      }
+    }
+  }
+
+  // door panels for interior interactables
+  for (const it of ((rd as any).interactables ?? []) as Array<{x:number;z:number}>) {
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 0.85 });
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 0.25), doorMat);
+    door.position.set(it.x, 1.3, it.z); door.castShadow = true; root.add(door);
+  }
+
   // gateways as arches
   for (const gw of rd.gateways) {
     const archMat = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.9 });
@@ -1134,11 +1213,19 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     root,
     gateways: rd.gateways,
     landmarks: rd.landmarks,
+    interactables: (rd as any).interactables ?? [],
     terrainHeight(x: number, z: number) { return terrainFn(x, z); },
     get phase() { return 'day' as DayPhase; },
     setPhase(_p: DayPhase) {},
     applyQuality(_q: QualitySettings) {},
-    update(_t: number, _camera: THREE.Camera) {},
+    update(_t: number, _camera: THREE.Camera) {
+    // perf culling: hide decor farther than 55 units from the camera
+    const cp = _camera && 'position' in _camera ? (_camera as THREE.Camera).position : null;
+    for (const o of cullables) {
+      const dx = o.position.x - (cp ? cp.x : 0), dz = o.position.z - (cp ? cp.z : 0);
+      o.visible = dx * dx + dz * dz < 55 * 55;
+    }
+  },
     setRiftActive(_active: boolean) {},
   };
   // fix phase property duplicate: remove the above get/set? We'll instead set properly below.
