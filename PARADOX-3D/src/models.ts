@@ -1,4 +1,13 @@
 import * as THREE from 'three';
+import {
+  skinBase,
+  skinNormal,
+  fabricBase,
+  fabricNormal,
+  metalBase,
+  metalNormal,
+  hairBase,
+} from './textures';
 
 export type CharId = 'jon' | 'vivian' | 'yu';
 
@@ -49,11 +58,32 @@ function forearm(colorSkin: number, coatMat: THREE.Material, shinLen: number, th
   fore.position.y = -shinLen / 2;
   fore.castShadow = true;
   g.add(fore);
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(thickness * 0.72, 10, 8), mat(colorSkin, { roughness: 0.7, flatShading: false }));
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(thickness * 0.72, 10, 8), mat(colorSkin, { roughness: 0.6, flatShading: false, map: skinBase(colorSkin) }));
   hand.scale.set(1, 0.9, 1.12);
   hand.position.y = -shinLen;
   hand.castShadow = true;
   g.add(hand);
+  // Fingers: five small capsules fanning forward from the palm.
+  const fingerMat = mat(colorSkin, { roughness: 0.6, flatShading: false, map: skinBase(colorSkin) });
+  const fingerLen = thickness * 1.35;
+  for (let i = 0; i < 5; i++) {
+    const fx = (i - 2) * (thickness * 0.34);
+    const fz = thickness * 0.15;
+    const fg = new THREE.Group();
+    const fm = new THREE.Mesh(new THREE.CapsuleGeometry(thickness * 0.16, Math.max(0.02, fingerLen - thickness * 0.32), 3, 6), fingerMat);
+    fm.position.y = -fingerLen / 2;
+    fm.castShadow = true;
+    fg.add(fm);
+    fg.position.set(fx, -shinLen - thickness * 0.1, fz);
+    fg.rotation.x = -0.15 + (i === 0 ? -0.2 : i === 4 ? 0.15 : 0);
+    g.add(fg);
+  }
+  // Thumb.
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(thickness * 0.18, Math.max(0.02, fingerLen * 0.7 - thickness * 0.36), 3, 6), fingerMat);
+  thumb.position.set(thickness * 0.55, -shinLen + thickness * 0.1, thickness * 0.35);
+  thumb.rotation.z = -0.9;
+  thumb.castShadow = true;
+  g.add(thumb);
   return g;
 }
 
@@ -93,8 +123,8 @@ function limb(material: THREE.Material, length: number, thickness: number, hand?
 
 function headGroup(skin: number, hair: number, hairStyle: 'short' | 'long' | 'tied', masked = false): THREE.Group {
   const head = new THREE.Group();
-  const skinMat = mat(skin, { roughness: 0.7, flatShading: false });
-  const hairMat = mat(hair, { roughness: 0.88, flatShading: false });
+  const skinMat = mat(skin, { roughness: 0.62, flatShading: false, map: skinBase(skin), normalMap: skinNormal(), normalScale: new THREE.Vector2(0.5, 0.5) });
+  const hairMat = mat(hair, { roughness: 0.9, flatShading: false, map: hairBase(hair) });
   const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xf6f0e6, roughness: 0.3, metalness: 0 });
   const irisMat = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.22, metalness: 0 });
   const lineMat = new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: 0.62, metalness: 0 });
@@ -250,9 +280,9 @@ export function buildCharacter(id: CharId): CharacterRig {
     scale = 1;
   }
 
-  const coatMat = mat(coat, { roughness: 0.78, flatShading: false });
-  const innerMat = mat(inner, { roughness: 0.9, flatShading: false });
-  const accentMat = mat(accent, { emissive: accent, emissiveIntensity: id === 'jon' ? 0.25 : 0.4 });
+  const coatMat = mat(coat, { roughness: 0.78, flatShading: false, map: fabricBase(coat), normalMap: fabricNormal(), normalScale: new THREE.Vector2(0.9, 0.9) });
+  const innerMat = mat(inner, { roughness: 0.85, flatShading: false, map: fabricBase(inner, 'plain') });
+  const accentMat = mat(accent, { emissive: accent, emissiveIntensity: id === 'jon' ? 0.25 : 0.4, map: fabricBase(accent) });
 
   const torso = new THREE.Group();
   hips.add(torso);
@@ -293,7 +323,7 @@ export function buildCharacter(id: CharId): CharacterRig {
     tail.rotation.x = 0.1; tail.rotation.z = 0.15;
     torso.add(tail);
     // Pendant ring on the chest.
-    const pendant = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 4, 10), mat(0xe2cfa6, { metalness: 0.45, roughness: 0.4 }));
+    const pendant = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 4, 10), mat(0xe2cfa6, { metalness: 0.55, roughness: 0.32, map: metalBase(0xe2cfa6), normalMap: metalNormal() }));
     pendant.position.set(0, 0.4, 0.24);
     torso.add(pendant);
     // Long coat tails at the back.
@@ -310,21 +340,21 @@ export function buildCharacter(id: CharId): CharacterRig {
     // Belt with a small buckle.
     const belt = box(0.42, 0.05, 0.32, mat(0x1c2a2e), 0.02, 0);
     torso.add(belt);
-    const buckle = box(0.07, 0.04, 0.015, mat(0xe2cfa6, { metalness: 0.5, roughness: 0.35 }), 0.02, 0.165);
+    const buckle = box(0.07, 0.04, 0.015, mat(0xe2cfa6, { metalness: 0.6, roughness: 0.3, map: metalBase(0xe2cfa6), normalMap: metalNormal() }), 0.02, 0.165);
     torso.add(buckle);
     // Brooch above, hanging from a thin chain.
     const brooch = new THREE.Mesh(new THREE.OctahedronGeometry(0.055), accentMat);
     brooch.position.set(0.1, 0.36, 0.19);
     torso.add(brooch);
-    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 4, 12), mat(0x9a9aa2, { metalness: 0.7, roughness: 0.3 }));
+    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 4, 12), mat(0x9a9aa2, { metalness: 0.8, roughness: 0.25, map: metalBase(0x9a9aa2), normalMap: metalNormal() }));
     chain.position.set(0.1, 0.45, 0.19);
     torso.add(chain);
     // Book holster hanging on the left hip.
-    const holster = box(0.16, 0.22, 0.08, mat(0x6b4a32, { roughness: 0.8 }), -0.08, -0.02);
+    const holster = box(0.16, 0.22, 0.08, mat(0x6b4a32, { roughness: 0.75, map: fabricBase(0x6b4a32), normalMap: fabricNormal() }), -0.08, -0.02);
     holster.position.x = -0.26;
     holster.rotation.z = 0.08;
     hips.add(holster);
-    const bookTop = box(0.14, 0.05, 0.07, mat(0xe8e2d2, { roughness: 0.7 }), -0.08, -0.02);
+    const bookTop = box(0.14, 0.05, 0.07, mat(0xe8e2d2, { roughness: 0.7, map: fabricBase(0xe8e2d2) }), -0.08, -0.02);
     bookTop.position.x = -0.26; bookTop.position.y = 0.045;
     hips.add(bookTop);
     const skirt = box(0.42, 0.46, 0.1, coatMat, -0.18, -0.15);
@@ -375,6 +405,9 @@ export function buildCharacter(id: CharId): CharacterRig {
     const elbow = new THREE.Group();
     elbow.position.y = -upperLen;
     upper.add(elbow);
+    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), coatMat);
+    elbowCap.castShadow = true;
+    elbow.add(elbowCap);
     elbow.add(forearm(skin, coatMat, foreLen, 0.072));
     upper.position.set(side * 0.235, 0.56, 0);
     torso.add(upper);
@@ -393,8 +426,8 @@ export function buildCharacter(id: CharId): CharacterRig {
     }
   }
 
-  const legMat = id === 'jon' ? mat(0x4a4d54, { flatShading: false, roughness: 0.82 }) : mat(0x3a3d42, { flatShading: false, roughness: 0.82 });
-  const bootMat = mat(0x24262a, { roughness: 0.55, metalness: 0.15 });
+  const legMat = id === 'jon' ? mat(0x4a4d54, { flatShading: false, roughness: 0.82, map: fabricBase(0x4a4d54), normalMap: fabricNormal() }) : mat(0x3a3d42, { flatShading: false, roughness: 0.82, map: fabricBase(0x3a3d42), normalMap: fabricNormal() });
+  const bootMat = mat(0x24262a, { roughness: 0.5, metalness: 0.25, map: metalBase(0x24262a), normalMap: metalNormal() });
   const thighLen = 0.44;
   const shinLen = 0.44;
   const mkLeg = (side: number) => {
@@ -409,12 +442,21 @@ export function buildCharacter(id: CharId): CharacterRig {
     const knee = new THREE.Group();
     knee.position.y = -thighLen;
     thigh.add(knee);
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), legMat);
+    kneeCap.castShadow = true;
+    knee.add(kneeCap);
     knee.add(shin(legMat, shinLen, 0.08));
     // Boot on the shin end: foot points forward (+z).
     const boot = box(0.16, 0.12, 0.27, bootMat, -shinLen + 0.02, 0.055);
     knee.add(boot);
     const cuff = box(0.19, 0.1, 0.19, bootMat, -shinLen + 0.12, 0);
     knee.add(cuff);
+    // Toes.
+    for (let i = 0; i < 3; i++) {
+      const toe = box(0.05, 0.08, 0.1, bootMat, -shinLen + 0.02, 0.16 + i * 0.001);
+      toe.position.x = (i - 1) * 0.05;
+      knee.add(toe);
+    }
     thigh.position.set(side * 0.13, 0, 0);
     hips.add(thigh);
     return { thigh, knee };
@@ -562,8 +604,8 @@ export interface VillagerLook {
 /** Light body for the camp. Fewer meshes than a hero, so a crowd stays cheap. */
 function villagerHead(skin: number, hair: number, style: 'short' | 'long' | 'tied'): THREE.Group {
   const head = new THREE.Group();
-  const skinMat = mat(skin, { roughness: 0.72, flatShading: false });
-  const hairMat = mat(hair, { roughness: 0.9, flatShading: false });
+  const skinMat = mat(skin, { roughness: 0.62, flatShading: false, map: skinBase(skin), normalMap: skinNormal() });
+  const hairMat = mat(hair, { roughness: 0.9, flatShading: false, map: hairBase(hair) });
 
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), skinMat);
   skull.scale.set(0.94, 1.04, 0.97);
@@ -611,9 +653,9 @@ export function buildVillager(look: VillagerLook): CharacterRig {
   hips.position.y = 0.9 * height;
   body.add(hips);
 
-  const coatMat = mat(look.coat, { roughness: 0.86, flatShading: false });
-  const accentMat = mat(look.accent, { roughness: 0.8, flatShading: false });
-  const trouserMat = mat(look.trousers, { roughness: 0.88, flatShading: false });
+  const coatMat = mat(look.coat, { roughness: 0.82, flatShading: false, map: fabricBase(look.coat), normalMap: fabricNormal() });
+  const accentMat = mat(look.accent, { roughness: 0.78, flatShading: false, map: fabricBase(look.accent) });
+  const trouserMat = mat(look.trousers, { roughness: 0.85, flatShading: false, map: fabricBase(look.trousers), normalMap: fabricNormal() });
 
   const torso = new THREE.Group();
   hips.add(torso);
@@ -686,7 +728,7 @@ function buildDrone(): EnemyRig {
   body.position.y = 1.25;
   root.add(body);
 
-  const shell = mat(0x8fa2ac, { metalness: 0.8, roughness: 0.42, flatShading: false });
+  const shell = mat(0x8fa2ac, { metalness: 0.85, roughness: 0.38, flatShading: false, map: metalBase(0x8fa2ac), normalMap: metalNormal() });
   const core = new THREE.Group();
   const hull = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), shell);
   hull.castShadow = true;
@@ -697,7 +739,7 @@ function buildDrone(): EnemyRig {
   lens.position.z = 0.3;
   core.add(lens);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.028, 6, 24), mat(0x8d9ea6, { metalness: 0.8, roughness: 0.35, flatShading: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.028, 6, 24), mat(0x8d9ea6, { metalness: 0.85, roughness: 0.3, flatShading: false, map: metalBase(0x8d9ea6), normalMap: metalNormal() }));
   ring.rotation.x = Math.PI / 2.2;
   core.add(ring);
 
@@ -718,9 +760,9 @@ function buildHunter(): EnemyRig {
   const body = new THREE.Group();
   root.add(body);
 
-  const cloak = mat(0x5d6b70, { flatShading: false, roughness: 0.85 });
-  const dark = mat(0x363f43, { flatShading: false, roughness: 0.8 });
-  const maskMat = mat(0xc9e4d8, { emissive: 0x6ad9cf, emissiveIntensity: 0.7 });
+  const cloak = mat(0x5d6b70, { flatShading: false, roughness: 0.82, map: fabricBase(0x5d6b70), normalMap: fabricNormal() });
+  const dark = mat(0x363f43, { flatShading: false, roughness: 0.78, map: fabricBase(0x363f43) });
+  const maskMat = mat(0xc9e4d8, { emissive: 0x6ad9cf, emissiveIntensity: 0.7, map: metalBase(0xc9e4d8) });
 
   const hips = new THREE.Group();
   hips.position.y = 1.0;
@@ -757,7 +799,7 @@ function buildHunter(): EnemyRig {
   hips.add(armR);
 
   const blade = new THREE.Group();
-  const steel = mat(0xcfd8d4, { metalness: 0.85, roughness: 0.22, flatShading: false });
+  const steel = mat(0xcfd8d4, { metalness: 0.9, roughness: 0.18, flatShading: false, map: metalBase(0xcfd8d4), normalMap: metalNormal() });
   const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, 0.03), steel);
   edge.position.y = -0.55;
   blade.add(edge);
@@ -767,7 +809,7 @@ function buildHunter(): EnemyRig {
   blade.position.y = -0.55;
   armR.add(blade);
 
-  const legMat = mat(0x2a3034);
+  const legMat = mat(0x2a3034, { map: fabricBase(0x2a3034), normalMap: fabricNormal() });
   const legL = limb(legMat, 0.98, 0.075);
   legL.position.set(-0.12, 0, 0);
   hips.add(legL);
@@ -783,10 +825,10 @@ function buildWarden(): EnemyRig {
   const body = new THREE.Group();
   root.add(body);
 
-  const armour = mat(0x8a663a, { metalness: 0.12, roughness: 0.7 });
-  const plate = mat(0xa8834d, { metalness: 0.14, roughness: 0.6 });
-  const cloth = mat(0x4a3826, { side: THREE.DoubleSide, roughness: 0.95, emissive: 0x1a1208, emissiveIntensity: 0.7 });
-  const gold = mat(0xf0c473, { emissive: 0xf0c473, emissiveIntensity: 0.5, metalness: 0.2, roughness: 0.35 });
+  const armour = mat(0x8a663a, { metalness: 0.35, roughness: 0.62, map: metalBase(0x8a663a), normalMap: metalNormal() });
+  const plate = mat(0xa8834d, { metalness: 0.4, roughness: 0.55, map: metalBase(0xa8834d), normalMap: metalNormal() });
+  const cloth = mat(0x4a3826, { side: THREE.DoubleSide, roughness: 0.9, emissive: 0x1a1208, emissiveIntensity: 0.7, map: fabricBase(0x4a3826), normalMap: fabricNormal() });
+  const gold = mat(0xf0c473, { emissive: 0xf0c473, emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.28, map: metalBase(0xf0c473), normalMap: metalNormal() });
 
   const hips = new THREE.Group();
   hips.position.y = 1.2;

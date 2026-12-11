@@ -108,6 +108,7 @@ export class SliceGame {
   private projectiles: Projectile[] = [];
   private vfx: Vfx[] = [];
   private telegraphs: Telegraph[] = [];
+  private bursts: { meshes: THREE.Mesh[]; velocities: THREE.Vector3[]; life: number; maxLife: number }[] = [];
   private boss: Enemy | null = null;
   riftActive = false;
 
@@ -237,7 +238,7 @@ export class SliceGame {
 
   orbit(dx: number, dy: number): void {
     this.camYaw -= dx * 0.0032;
-    this.camPitch = Math.min(0.85, Math.max(-0.05, this.camPitch + dy * 0.0026));
+    this.camPitch = Math.min(1.1, Math.max(-0.55, this.camPitch + dy * 0.0026));
   }
 
   zoom(delta: number): void {
@@ -311,6 +312,7 @@ export class SliceGame {
     en.hit = 0.32;
     en.knock.set(Math.sin(this.facing), 0, Math.cos(this.facing)).multiplyScalar(en.isBoss ? 0.12 : 0.5);
     this.callbacks.onFloater(en.rig.root.position.clone().add(new THREE.Vector3(0, en.rig.height, 0)), String(dmg), en.isBoss ? 'boss' : 'normal');
+    this.spawnBurst(en.rig.root.position.clone(), en.isBoss ? 0xf0c473 : 0xe0664f, en.isBoss ? 18 : 8);
     if (en.isBoss && !en.phase2 && en.hp <= en.maxHp * 0.5) {
       en.phase2 = true;
       en.speed *= 1.35;
@@ -327,6 +329,7 @@ export class SliceGame {
     en.state = 'dead';
     en.deadTime = 0;
     this.spawnVfx(en.rig.root.position.clone(), en.rig.accent.getHex(), en.isBoss ? 4.2 : 1.6, 0.8);
+    this.spawnBurst(en.rig.root.position.clone(), en.rig.accent.getHex(), en.isBoss ? 24 : 12);
     // Rewards.
     const shards = en.isBoss ? 25 : 3;
     const xp = en.isBoss ? 60 : 8;
@@ -623,6 +626,22 @@ export class SliceGame {
     arc.position.y += 0.25;
     this.scene.add(arc);
     this.vfx.push({ obj: arc, life: 0.22, maxLife: 0.22, grow: 1.15, spin: 5 });
+  }
+
+  private spawnBurst(at: THREE.Vector3, color: number, count = 10): void {
+    const meshes: THREE.Mesh[] = [];
+    const velocities: THREE.Vector3[] = [];
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), mat);
+      m.position.copy(at);
+      m.position.y += 0.6;
+      this.scene.add(m);
+      meshes.push(m);
+      const v = new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.5) * 4);
+      velocities.push(v);
+    }
+    this.bursts.push({ meshes, velocities, life: 0.55, maxLife: 0.55 });
   }
 
   /* ---------- update ---------- */
@@ -1004,6 +1023,30 @@ export class SliceGame {
         this.scene.remove(v.obj);
         (v.obj as THREE.Mesh).geometry.dispose();
         material.dispose();
+        return false;
+      }
+      return true;
+    });
+    // Particle bursts.
+    this.bursts = this.bursts.filter((b) => {
+      b.life -= dt;
+      const p = 1 - Math.max(0, b.life) / b.maxLife;
+      b.meshes.forEach((m, i) => {
+        const v = b.velocities[i];
+        m.position.x += v.x * dt;
+        m.position.y += v.y * dt;
+        m.position.z += v.z * dt;
+        v.y -= 9.8 * dt;
+        const mat = m.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.max(0, 0.9 * (1 - p));
+        m.scale.setScalar(Math.max(0.01, 1 - p * 0.6));
+      });
+      if (b.life <= 0) {
+        b.meshes.forEach((m) => {
+          this.scene.remove(m);
+          m.geometry.dispose();
+        });
+        (b.meshes[0]?.material as THREE.Material)?.dispose();
         return false;
       }
       return true;

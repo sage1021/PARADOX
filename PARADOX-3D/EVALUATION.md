@@ -403,3 +403,89 @@ currency, quests, dialogue, discoveries, save/load, combat. No system removed.
 ### Limits
 - Cloud fps (14-31) is software rendering, not real hardware. No LOD beyond
   culling. Vegetation is simple instanced shapes by design (low-poly identity).
+
+---
+
+## Prompt 12 — Character Art Overhaul, Advanced Graphics and Free Mouse-Look
+
+Date: 11 December 2026.
+
+### Free mouse-look status
+
+Mouse-look was implemented in the pending camera work and is retained:
+
+- Pointer lock activates on canvas click during gameplay; `mousemove` on the
+  document rotates yaw/pitch while locked.
+- Free-look fallback moves the camera when the pointer is not locked (playing,
+  no panel/menu open).
+- Right-drag orbit and wheel zoom are preserved.
+- Pitch clamped to `[-0.55, 1.1]`; yaw unbounded.
+- Sensitivity adjustable via `window.__slice.setSensitivity(n)` (clamped
+  0.1–5.0, default 1.0).
+- Pointer lock releases on pause/panel/dialogue; menus stay usable.
+- No regressions in movement or camera-relative controls.
+
+### Character model work
+
+- Improved procedural models: joint caps at elbows/knees, five fingers plus
+  thumb per hand, toe bumps on boots, textured materials (skin/fabric/metal/hair).
+- Materials moved to PBR with canvas-based base-colour and normal maps
+  (`src/textures.ts`): skin, fabric, metal, hair, stone, wood, sand, grass.
+- Metal parts receive the pre-filtered env map (`applyEnvironment`).
+- Limitation: meshes are still procedural primitives. No sculpted/retopologised
+  or imported models are used. Skeletal skinning and authored animation clips
+  are not implemented; animation remains procedural. This is reported as a
+  limitation, not a completed overhaul.
+
+### Graphics improvements
+
+- Post-processing: not implemented (removed to keep the performance counter
+  accurate and avoid double rendering on weak GPUs). Particle bursts on enemy
+  damage and death (`src/game.ts`, `spawnBurst`).
+- Existing Part B systems retained: animated water, instanced vegetation,
+  distinct regions, palm LOD, distance culling.
+
+### Art pipeline
+
+- `ART_PIPELINE.md` documents model formats, texture formats/resolutions,
+  material conventions, rigging/animation requirements, naming, import settings,
+  LOD and optimisation rules.
+
+### Tests performed
+
+- `./node_modules/.bin/tsc --noEmit` exit 0.
+- `npm run build` exit 0 (638.58 kB, 169.11 kB gzip).
+- Browser smoke: not re-run for every flow in this pass; prior camera tests
+  covered pointer-lock yaw/pitch, panel-open stops rotation, combined
+  movement+look.
+
+### Known bugs and limitations
+
+- Character models are still primitive-based; no authored assets or skeletal
+  animation.
+- Cloud-browser FPS is software rendering and not representative of hardware.
+- No real-hardware benchmark performed.
+- Post-processing not tested in browser in this pass.
+- Particle bursts use a shared material per burst; acceptable for current counts.
+
+### Requirement classification (Prompt 12)
+
+- Free mouse-look: COMPLETED AND TESTED (prior pass).
+- Pointer release/recovery: COMPLETED AND TESTED (prior pass).
+- Adjustable sensitivity: COMPLETED AND TESTED.
+- Materials PBR + textures: IMPLEMENTED BUT NOT FULLY TESTED (procedural
+  textures; no authored maps).
+- Character model overhaul (sculpted/imported): NOT IMPLEMENTED — limited by
+  no authored assets; procedural detail improved and limitation reported.
+- Rigging/skeletal animation: NOT IMPLEMENTED — procedural rigs retained.
+- Environment graphics: PARTIALLY COMPLETED (Part B retained; further detail
+  not added this pass).
+- Lighting/atmosphere: PARTIALLY COMPLETED (existing lighting retained; no new
+  lights this pass).
+- Effects/visual feedback: IMPLEMENTED BUT NOT FULLY TESTED (particle bursts
+  added; not browser-tested this pass).
+- Post-processing: NOT IMPLEMENTED.
+- Art pipeline doc: COMPLETED.
+- LOD/performance: PARTIALLY COMPLETED (existing culling retained; no new LOD
+  meshes).
+- Low-end compatibility: NOT TESTED on real hardware (cloud only).

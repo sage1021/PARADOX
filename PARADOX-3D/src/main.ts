@@ -185,7 +185,8 @@ function updateMenuPreview(): void {
 }
 
 const controlsText = `
-  <b>WASD</b> move · <b>SHIFT</b> run · <b>MOUSE RIGHT DRAG</b> orbit · <b>WHEEL</b> zoom<br>
+  <b>WASD</b> move · <b>SHIFT</b> run · <b>MOUSE MOVE</b> look (click canvas to capture) · <b>RIGHT DRAG</b> orbit · <b>WHEEL</b> zoom<br>
+  Mouse sensitivity: <button onclick="window.__slice.setSensitivity(0.5)">0.5</button> <button onclick="window.__slice.setSensitivity(1)">1</button> <button onclick="window.__slice.setSensitivity(1.5)">1.5</button> <button onclick="window.__slice.setSensitivity(2)">2</button><br>
   <b>LMB / J</b> attack · <b>SPACE</b> dodge · <b>Q</b> ability<br>
   <b>E</b> talk, touch the rift, enter a door, or open a locked gate<br>
   <b>M</b> world map · <b>I</b> inventory/shop · <b>K</b> quests · <b>C</b> character · <b>R</b> tonic<br>
@@ -201,6 +202,7 @@ const creditsText = `
 `;
 
 function openPanel(title: string, html: string): void {
+  releasePointerLock();
   panelTitle.textContent = title;
   panelBody.innerHTML = html;
   panel.classList.remove('hidden');
@@ -216,6 +218,7 @@ function closeDialogue(): void {
 }
 
 function renderDialogue(): void {
+  releasePointerLock();
   const npc = game.dialogueNpc;
   if (!npc) { dialogueOpen = false; return; }
   const dlg = dialogueFor(npc);
@@ -347,6 +350,7 @@ function beginGame(keepState = false): void {
     hud.classList.remove('hidden');
     game.loadState(gameState);
     game.startGame();
+    requestPointerLock();
     fade.classList.remove('on');
     refreshMenuRows();
     showToast('ASH-SILT REACH\nWALK TO THE RIFT');
@@ -358,9 +362,11 @@ function resumeGame(): void {
   menu.classList.add('hidden');
   menu.classList.remove('leaving');
   hud.classList.remove('hidden');
+  requestPointerLock();
 }
 
 function pauseGame(): void {
+  releasePointerLock();
   saveGame(gameState, 0);
   game.paused = true;
   menu.classList.remove('hidden');
@@ -496,9 +502,32 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => game.keyUp(e.code));
 
+let pointerLocked = false;
+let mouseSensitivity = 1.0;
+
+function requestPointerLock(): void {
+  if (!started || game.paused || pointerLocked) return;
+  try {
+    canvas.requestPointerLock();
+  } catch {
+    // ignore
+  }
+}
+
+function releasePointerLock(): void {
+  if (document.pointerLockElement) {
+    try {
+      document.exitPointerLock();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 let dragging = false;
 let lastX = 0;
 let lastY = 0;
+
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
@@ -507,15 +536,48 @@ canvas.addEventListener('pointerdown', (e) => {
     lastX = e.clientX;
     lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
-  } else if (e.button === 0 && started && !game.paused) {
-    game.pointerAttack();
+  } else if (e.button === 0) {
+    if (started && !game.paused) {
+      requestPointerLock();
+      game.pointerAttack();
+    }
   }
 });
+let freeLookX: number | null = null;
+let freeLookY: number | null = null;
+
+function uiOpen(): boolean {
+  return !panel.classList.contains('hidden') || !menu.classList.contains('hidden');
+}
+
 canvas.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  game.orbit(e.clientX - lastX, e.clientY - lastY);
-  lastX = e.clientX;
-  lastY = e.clientY;
+  if (pointerLocked) return;
+  if (dragging) {
+    game.orbit(e.clientX - lastX, e.clientY - lastY);
+    lastX = e.clientX;
+    lastY = e.clientY;
+    return;
+  }
+  // Free mouse-look while playing and no menu/panel is open.
+  if (started && !game.paused && !uiOpen()) {
+    if (freeLookX !== null && freeLookY !== null) {
+      game.orbit((e.clientX - freeLookX) * mouseSensitivity, (e.clientY - freeLookY) * mouseSensitivity);
+    }
+    freeLookX = e.clientX;
+    freeLookY = e.clientY;
+  } else {
+    freeLookX = null;
+    freeLookY = null;
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === canvas;
+});
+document.addEventListener('mousemove', (e) => {
+  if (!pointerLocked) return;
+  if (!started || game.paused) return;
+  game.orbit(e.movementX * mouseSensitivity, e.movementY * mouseSensitivity);
 });
 canvas.addEventListener('pointerup', (e) => {
   if (e.button === 2) dragging = false;
@@ -559,6 +621,13 @@ const debugApi = {
     return quality;
   },
   setQuality: (q: Quality) => applyQuality(q),
+  setSensitivity: (n: number) => { mouseSensitivity = Math.max(0.1, Math.min(5, n)); },
+  getSensitivity: () => mouseSensitivity,
+  requestPointerLock: () => requestPointerLock(),
+  exitPointerLock: () => releasePointerLock(),
+  get pointerLocked() {
+    return pointerLocked;
+  },
   save: () => saveGame(gameState, 0),
   start: () => {
     if (!started) beginGame();
