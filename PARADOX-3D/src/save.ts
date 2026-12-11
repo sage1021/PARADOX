@@ -30,6 +30,8 @@ export function loadGame(): GameState | null {
     merged.sharedItems = parsed.sharedItems ?? base.sharedItems;
     merged.flags = parsed.flags ?? {};
     merged.discoveredLandmarks = parsed.discoveredLandmarks ?? [];
+    merged.discoveredRegions = parsed.discoveredRegions ?? base.discoveredRegions;
+    merged.currentRegion = parsed.currentRegion ?? base.currentRegion;
     return merged;
   } catch (e) {
     console.warn('load failed', e);

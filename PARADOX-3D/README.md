@@ -65,7 +65,7 @@ water colour and the rift light all change. A toast names each new phase.
 
 WASD move · Shift run · right-drag orbit · wheel zoom · LMB or J attack · Space
 dodge · Q ability · E talk to a villager or touch the rift · 1 2 3 switch
-character · I inventory and shop · K quests · C character · R use tonic · Esc menu.
+character · I inventory and shop · K quests · C character · M world map · R use tonic · Esc menu.
 
 ## Core systems (Prompt 10)
 
@@ -92,6 +92,28 @@ The 3D build now carries the first connected gameplay layer on top of the slice.
 Systems still missing in 3D: dungeons/interiors, multiple regions, full dialogue
  trees, merchants with stock, world map, settings persistence, audio. See
  EVALUATION.md.
+
+## World expansion (Prompt 11)
+
+Five overworld regions plus one dungeon are now reachable:
+
+- Ash-Silt Reach (sand, oasis, rift, camp)
+- Emerald Canopy (forest, river, heart tree)
+- The Split Mesa (red rock, mesas)
+- Tideglass Coast (beach, water, driftwood)
+- The Still Quarter (stone, records)
+- Buried Archive (dungeon under the canopy)
+
+Regions connect through gateways (stone arches). Walking into a gateway
+fades and loads the new region. Player state, inventory, shards and quests
+are preserved. Only the current region is loaded, to save memory.
+
+Press M to open the world map. It shows discovered regions, the current
+region, discovered landmarks, and cleared dungeons. Undiscovered regions
+appear as unknown.
+
+Landmarks are discovered by walking near them. Dungeons have an exit
+gateway that returns to the parent region.
 
 ## Scope limits
 

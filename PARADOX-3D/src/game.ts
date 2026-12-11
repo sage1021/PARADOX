@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { applyEnvironment, DayPhase, DAY_PHASES, terrainHeight, WATER_LEVEL, RIFT, OASIS, World, QualitySettings, Obstacle } from './world';
+import { applyEnvironment, DayPhase, DAY_PHASES, WATER_LEVEL, RIFT, OASIS, World, QualitySettings, Obstacle, buildRegion } from './world';
+import { RegionId, regionDef } from './regions';
 import { buildCamp, Villager, VILLAGER_SPECS } from './npcs';
 import {
   animateCharacter,
@@ -75,7 +76,7 @@ export interface GameCallbacks {
 export class SliceGame {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
-  readonly world: World;
+  world: World;
 
   mode: Mode = 'menu';
   paused = false;
@@ -124,6 +125,7 @@ export class SliceGame {
   private villagers: Villager[] = [];
   phase: DayPhase = 'day';
   private phaseClock = 0;
+  currentRegion: RegionId = 'ash_silt_reach';
 
   readonly events: EventBus;
   state: GameState;
@@ -137,7 +139,8 @@ export class SliceGame {
     this.state = state;
     this.events = events;
     this.obstacleList = [...world.obstacles];
-    this.pos.set(0, terrainHeight(0, -6), -6);
+    this.currentRegion = world.regionId;
+    this.pos.set(0, world.terrainHeight(0, -6), -6);
 
     // Sync hp from state (or defaults).
     for (const c of ['jon', 'vivian', 'yu'] as CharId[]) {
@@ -166,7 +169,7 @@ export class SliceGame {
     ids.forEach((id, i) => {
       const rig = buildCharacter(id);
       rig.root.position.set(OASIS.x + (i - 1) * 1.5, 0, OASIS.z + OASIS.r + 0.9);
-      rig.root.position.y = terrainHeight(rig.root.position.x, rig.root.position.z);
+      rig.root.position.y = this.terrain(rig.root.position.x, rig.root.position.z);
       rig.root.rotation.y = Math.PI + (i - 1) * 0.18;
       this.scene.add(rig.root);
       this.displayChars.push(rig);
@@ -179,16 +182,23 @@ export class SliceGame {
     this.displayChars = [];
     this.playerGroup.visible = true;
     this.playerGroup.position.copy(this.pos);
-    this.playerGroup.position.y = terrainHeight(this.pos.x, this.pos.z);
+    this.playerGroup.position.y = this.terrain(this.pos.x, this.pos.z);
     this.camYaw = Math.PI * 0.15;
     this.spawnStarterEnemies();
   }
 
   private spawnStarterEnemies(): void {
-    // Keep the camp clear: these stand in the open east of the waystone.
-    this.spawn('drone', 14, 4);
-    this.spawn('drone', 11, 15);
-    this.spawn('hunter', 18, 10);
+    this.spawnRegionEnemies(this.currentRegion);
+  }
+
+  private spawnRegionEnemies(regionId: RegionId): void {
+    // Remove existing enemies from scene.
+    for (const en of this.enemies) this.scene.remove(en.rig.root);
+    this.enemies = [];
+    this.boss = null;
+    this.riftActive = false;
+    const def = regionDef(regionId);
+    for (const e of def.enemies) this.spawn(e.kind, e.x, e.z);
   }
 
   /* ---------- input ---------- */
@@ -346,8 +356,65 @@ export class SliceGame {
     this.callbacks.onToast('ABILITY · ' + stats.domain);
   }
 
+  terrain(x: number, z: number): number {
+    return this.world.terrainHeight(x, z);
+  }
+
+  enterRegion(id: RegionId): void {
+    if (id === this.currentRegion) return;
+    // remove current world
+    this.scene.remove(this.world.root);
+    // clear enemies/projectiles/vfx/telegraphs
+    for (const en of this.enemies) this.scene.remove(en.rig.root);
+    this.enemies = [];
+    for (const p of this.projectiles) this.scene.remove(p.mesh);
+    this.projectiles = [];
+    for (const v of this.vfx) this.scene.remove(v.obj);
+    this.vfx = [];
+    for (const t of this.telegraphs) this.scene.remove(t.mesh);
+    this.telegraphs = [];
+    // remove villagers
+    for (const v of this.villagers) this.scene.remove(v.rig.root);
+    this.villagers = [];
+    // rebuild world
+    const newWorld = buildRegion(id, this.qualitySettings, this.scene);
+    applyEnvironment(newWorld.root);
+    this.world = newWorld;
+    this.obstacleList = [...newWorld.obstacles];
+    this.currentRegion = id;
+    if (id === 'ash_silt_reach') {
+      buildCamp(this.scene);
+      this.villagers = VILLAGER_SPECS.map((spec, i) => new Villager(spec, this.scene, this.phase, i));
+    }
+    // spawn region enemies
+    this.spawnRegionEnemies(id);
+    // teleport to spawn
+    const def = regionDef(id);
+    this.pos.set(def.spawn.x, this.terrain(def.spawn.x, def.spawn.z), def.spawn.z);
+    this.playerGroup.position.copy(this.pos);
+    this.playerGroup.position.y = this.pos.y;
+    // state
+    this.state.currentRegion = id;
+    if (!this.state.discoveredRegions.includes(id)) this.state.discoveredRegions.push(id);
+    this.state.flags[id + '_discovered'] = true;
+    // phase sync
+    this.world.setPhase(this.phase);
+    this.callbacks.onToast(def.name + '\n' + def.subtitle);
+    this.events.emit({ type: 'regionChanged', regionId: id });
+    // discover landmark? no, proximity later
+  }
+
   interact(): void {
     if (this.mode !== 'play') return;
+    // Gateway transition.
+    const gw = this.nearGateway();
+    if (gw) {
+      this.enterRegion(gw.target);
+      // teleport to target spawn
+      this.pos.set(gw.spawnX, this.terrain(gw.spawnX, gw.spawnZ), gw.spawnZ);
+      this.playerGroup.position.copy(this.pos);
+      return;
+    }
     const villager = this.nearVillager();
     if (villager) {
       villager.faceTowards(this.playerGroup.position);
@@ -379,6 +446,14 @@ export class SliceGame {
     if (d > 7 || this.riftActive) return;
     this.completeQuest('q_reach_rift');
     this.spawnBoss();
+  }
+
+  private nearGateway(): { target: RegionId; spawnX: number; spawnZ: number; label: string } | null {
+    for (const gw of this.world.gateways) {
+      const d = Math.hypot(gw.x - this.pos.x, gw.z - this.pos.z);
+      if (d < gw.r + 1.2) return gw as any;
+    }
+    return null;
   }
 
   private nearVillager(): Villager | null {
@@ -442,7 +517,7 @@ export class SliceGame {
 
   private spawn(kind: EnemyKind, x: number, z: number): Enemy {
     const rig = buildEnemy(kind);
-    const y = terrainHeight(x, z);
+    const y = this.terrain(x, z);
     rig.root.position.set(x, y, z);
     this.scene.add(rig.root);
     applyEnvironment(rig.root);
@@ -555,7 +630,7 @@ export class SliceGame {
     const a = -0.62 + Math.sin(time * 0.09) * 0.32;
     const cx = OASIS.x + Math.cos(a) * r;
     const cz = focusZ + Math.sin(a) * r;
-    const groundY = terrainHeight(OASIS.x, focusZ);
+    const groundY = this.terrain(OASIS.x, focusZ);
     const cy = groundY + 2.1 + Math.sin(time * 0.2) * 0.08;
     const camPos = new THREE.Vector3(cx, cy, cz);
     if (!this.menuCamReady) {
@@ -633,7 +708,7 @@ export class SliceGame {
     this.collide();
 
     // Stand on the ground, or wade at the water surface inside the oasis.
-    const ground = terrainHeight(this.pos.x, this.pos.z);
+    const ground = this.terrain(this.pos.x, this.pos.z);
     const inWater = Math.hypot(this.pos.x - OASIS.x, this.pos.z - OASIS.z) < OASIS.r - 0.3;
     this.pos.y = inWater ? Math.max(ground, WATER_LEVEL - 0.3) : ground;
     this.playerGroup.position.set(this.pos.x, this.pos.y, this.pos.z);
@@ -676,19 +751,34 @@ export class SliceGame {
   private lastPos = new THREE.Vector3();
 
   private checkDiscoveries(): void {
-    const dOasis = Math.hypot(this.pos.x - OASIS.x, this.pos.z - OASIS.z);
-    if (dOasis < 6 && !this.state.flags['oasis_discovered']) {
-      this.state.flags['oasis_discovered'] = true;
-      if (!this.state.discoveredLandmarks.includes('oasis')) this.state.discoveredLandmarks.push('oasis');
-      this.state.shards += 2;
-      this.callbacks.onToast('DISCOVERED\nTHE OASIS');
-      this.events.emit({ type: 'discovery', id: 'oasis' });
+    // Region landmarks.
+    for (const lm of this.world.landmarks) {
+      const d = Math.hypot(this.pos.x - lm.x, this.pos.z - lm.z);
+      if (d < lm.r && !this.state.flags[lm.id + '_discovered']) {
+        this.state.flags[lm.id + '_discovered'] = true;
+        if (!this.state.discoveredLandmarks.includes(lm.id)) this.state.discoveredLandmarks.push(lm.id);
+        this.state.shards += 2;
+        this.state.xp += 5;
+        this.callbacks.onToast('DISCOVERED\n' + lm.name.toUpperCase());
+        this.events.emit({ type: 'discovery', id: lm.id });
+      }
     }
-    const dRift = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
-    if (dRift < 6 && !this.state.flags['rift_discovered']) {
-      this.state.flags['rift_discovered'] = true;
-      if (!this.state.discoveredLandmarks.includes('rift')) this.state.discoveredLandmarks.push('rift');
-      this.events.emit({ type: 'discovery', id: 'rift' });
+    // Legacy ash-silt landmarks (kept for compatibility).
+    if (this.currentRegion === 'ash_silt_reach') {
+      const dOasis = Math.hypot(this.pos.x - OASIS.x, this.pos.z - OASIS.z);
+      if (dOasis < 6 && !this.state.flags['oasis_discovered']) {
+        this.state.flags['oasis_discovered'] = true;
+        if (!this.state.discoveredLandmarks.includes('oasis')) this.state.discoveredLandmarks.push('oasis');
+        this.state.shards += 2;
+        this.callbacks.onToast('DISCOVERED\nTHE OASIS');
+        this.events.emit({ type: 'discovery', id: 'oasis' });
+      }
+      const dRift = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
+      if (dRift < 6 && !this.state.flags['rift_discovered']) {
+        this.state.flags['rift_discovered'] = true;
+        if (!this.state.discoveredLandmarks.includes('rift')) this.state.discoveredLandmarks.push('rift');
+        this.events.emit({ type: 'discovery', id: 'rift' });
+      }
     }
   }
 
@@ -746,7 +836,7 @@ export class SliceGame {
         en.state = 'idle';
       }
 
-      en.rig.root.position.y = terrainHeight(en.rig.root.position.x, en.rig.root.position.z);
+      en.rig.root.position.y = this.terrain(en.rig.root.position.x, en.rig.root.position.z);
       en.rig.root.rotation.y += (Math.atan2(toPlayer.x, toPlayer.z) - en.rig.root.rotation.y) * 0.05;
 
       const windup = en.state === 'windup' ? 1 - en.timer / en.windupTime : 0;
@@ -802,7 +892,7 @@ export class SliceGame {
   private respawn(): void {
     this.hp[this.active] = effectiveStats(this.active, this.state).maxHp;
     this.state.characters[this.active].hp = this.hp[this.active];
-    this.pos.set(0, terrainHeight(0, -6), -6);
+    this.pos.set(0, this.terrain(0, -6), -6);
     this.invuln = 1.6;
     this.callbacks.onToast('PERSPECTIVE LOST\nRETURNED TO THE WAYSTONE');
     if (this.boss) {
@@ -811,7 +901,7 @@ export class SliceGame {
       this.boss.speed = this.boss.baseSpeed;
       this.boss.cooldownTime = this.boss.baseCooldown;
       this.boss.state = 'idle';
-      this.boss.rig.root.position.set(RIFT.x, terrainHeight(RIFT.x, RIFT.z + 3.2), RIFT.z + 3.2);
+      this.boss.rig.root.position.set(RIFT.x, this.terrain(RIFT.x, RIFT.z + 3.2), RIFT.z + 3.2);
       this.callbacks.onBossChange();
     }
   }
@@ -868,7 +958,7 @@ export class SliceGame {
       this.pos.y + 1.7 + Math.sin(this.camPitch) * targetDist,
       this.pos.z - Math.cos(this.camYaw) * targetDist * cosPitch
     );
-    const ground = terrainHeight(desired.x, desired.z) + 0.9;
+    const ground = this.terrain(desired.x, desired.z) + 0.9;
     if (desired.y < ground) desired.y = ground;
     this.camera.position.lerp(desired, Math.min(1, dt * 6.5));
     this.camTarget.lerp(new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z), Math.min(1, dt * 8));
@@ -906,6 +996,8 @@ export class SliceGame {
 
   get promptText(): string | null {
     if (this.mode !== 'play') return null;
+    const gw = this.nearGateway();
+    if (gw) return 'E — ' + gw.label;
     const villager = this.nearVillager();
     if (villager) return 'E — TALK TO ' + villager.spec.name.toUpperCase();
     const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
@@ -933,6 +1025,9 @@ export class SliceGame {
   loadState(state: GameState): void {
     this.state = state;
     this.active = state.activeChar;
+    if (state.currentRegion && state.currentRegion !== this.currentRegion) {
+      this.enterRegion(state.currentRegion as RegionId);
+    }
     for (const c of ['jon', 'vivian', 'yu'] as CharId[]) {
       if (!state.characters[c].hp) state.characters[c].hp = CHAR_STATS[c].maxHp;
     }
@@ -940,7 +1035,7 @@ export class SliceGame {
   }
 
   teleport(x: number, z: number): void {
-    this.pos.set(x, terrainHeight(x, z), z);
+    this.pos.set(x, this.terrain(x, z), z);
     this.playerGroup.position.copy(this.pos);
   }
 

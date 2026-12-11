@@ -152,3 +152,43 @@ A benchmark on the target low-end devices is still needed.
 
 The 2D harness stays until the 3D build covers the same systems. It is the fast place
 to test a rule change.
+
+## Prompt 11 — World expansion
+
+### Implemented
+
+- Region system: `src/regions.ts` defines six regions with spawn points,
+  gateways, landmarks and enemy lists.
+- `buildRegion()` in `src/world.ts` builds one region at a time. Each region
+  has its own terrain, colours, fog, lighting and features.
+- `SliceGame.enterRegion()` swaps the region root, clears enemies and
+  villagers, rebuilds, spawns region enemies, moves the player to the spawn,
+  updates state and emits `regionChanged`.
+- Gateways are interactable (E). Prompt shows the gateway label.
+- Landmark discovery now covers every region's landmarks.
+- World map panel (M) shows current region, discovered regions, landmarks and
+  cleared dungeons.
+- Save/load stores `currentRegion` and `discoveredRegions` (state version 2).
+- Only the active region is in the scene.
+
+### Tested
+
+- `npx tsc --noEmit` exit 0.
+- `npm run build` exit 0 (583.46 kB, 154.44 kB gzip).
+- Browser: NEW GAME, gateway Ash-Silt → Emerald Canopy, gateway Emerald →
+  Buried Archive, dungeon exit back to Emerald Canopy, world map panel,
+  save/reload restores currentRegion = emerald_canopy.
+- Console: no errors seen in tested flows.
+
+### Known issues / limits
+
+- Generic regions have no camp or villagers (only Ash-Silt Reach does).
+- No interiors beyond the dungeon (no houses/shops enterable yet).
+- No LOD or occlusion culling beyond palm proxy; performance not benchmarked
+  on real hardware.
+- Region terrain uses the same noise helpers; visual identity is basic.
+- Dungeon has no locked passages or puzzles yet.
+- Tideglass Coast water is a flat plane, not the custom shader.
+- Still Quarter has no buildings.
+- No world-map click-to-travel; travel is on foot via gateways.
+- Save still cadence-based (15 s).

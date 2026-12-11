@@ -1,6 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
-import { applyEnvironment, buildWorld, createEnvironment, QUALITY_SETTINGS, Quality } from './world';
+import { applyEnvironment, buildRegion, createEnvironment, QUALITY_SETTINGS, Quality } from './world';
 import { CHAR_STATS, SliceGame } from './game';
 import type { CharId } from './models';
 import { GameState, defaultState } from './state';
@@ -39,7 +39,7 @@ let quality: Quality = 'medium';
 let renderer: THREE.WebGLRenderer;
 let scene: THREE.Scene;
 let camera: THREE.PerspectiveCamera;
-let world: ReturnType<typeof buildWorld>;
+let world: ReturnType<typeof buildRegion>;
 let game: SliceGame;
 let gameState: GameState = defaultState();
 let events: EventBus = new EventBus();
@@ -100,7 +100,7 @@ function initScene(): void {
   camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 400);
   camera.position.set(-10, 8, 8);
 
-  world = buildWorld(settings, scene);
+  world = buildRegion((gameState.currentRegion as any) || 'ash_silt_reach', settings, scene);
   createEnvironment(renderer);
 
   game = new SliceGame(scene, camera, world, settings, {
@@ -232,6 +232,25 @@ function renderDialogue(): void {
     else renderDialogue();
   });
   closeBtn.addEventListener('click', closeDialogue);
+}
+
+function worldMapHtml(): string {
+  let html = '<div class="map">';
+  html += `<div>Current: ${gameState.currentRegion}</div>`;
+  html += '<h3>Regions</h3>';
+  const regions = ['ash_silt_reach','emerald_canopy','split_mesa','tideglass_coast','still_quarter','dungeon_buried_archive'];
+  for (const r of regions) {
+    const discovered = gameState.discoveredRegions.includes(r);
+    const cur = gameState.currentRegion === r;
+    html += `<div>${cur ? '► ' : ''}${discovered ? r : '???'} ${discovered ? '' : '(undiscovered)'}</div>`;
+  }
+  html += '<h3>Landmarks</h3>';
+  for (const l of gameState.discoveredLandmarks) html += `<div>• ${l}</div>`;
+  if (gameState.discoveredLandmarks.length === 0) html += '<div>none yet</div>';
+  html += '<h3>Dungeons cleared</h3>';
+  html += `<div>${gameState.clearedDungeons.join(', ') || 'none'}</div>`;
+  html += '</div>';
+  return html;
 }
 
 function inventoryHtml(): string {
@@ -455,6 +474,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyI') { openPanel('INVENTORY', inventoryHtml()); return; }
     if (e.code === 'KeyK') { openPanel('QUESTS', questsHtml()); return; }
     if (e.code === 'KeyC') { openPanel('CHARACTER', characterHtml()); return; }
+    if (e.code === 'KeyM') { openPanel('WORLD MAP', worldMapHtml()); return; }
     if (e.code === 'KeyR') { window.__slice.useTonic(); showToast('USED TONIC'); return; }
   }
   if (e.code === 'Escape') {

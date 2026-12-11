@@ -33,6 +33,8 @@ export interface GameState {
   trackedQuestId: string;
   flags: Record<string, boolean>;
   discoveredLandmarks: string[];
+  discoveredRegions: string[];
+  currentRegion: string;
   discoveredLore: string[];
   stabilizedSites: string[];
   clearedDungeons: string[];
@@ -62,7 +64,7 @@ export function defaultState(): GameState {
   characters.yu.ownedEquipment = ['eq_yu_band', 'eq_yu_drape', 'eq_yu_key'];
 
   return {
-    version: 1,
+    version: 2,
     activeChar: 'jon',
     characters,
     sharedItems: [{ id: 'item_tonic', quantity: 2 }],
@@ -80,6 +82,8 @@ export function defaultState(): GameState {
     trackedQuestId: 'q_reach_rift',
     flags: {},
     discoveredLandmarks: [],
+    discoveredRegions: ['ash_silt_reach'],
+    currentRegion: 'ash_silt_reach',
     discoveredLore: [],
     stabilizedSites: [],
     clearedDungeons: [],

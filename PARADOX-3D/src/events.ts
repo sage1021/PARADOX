@@ -9,7 +9,8 @@ export type GameEvent =
   | { type: 'questCompleted'; questId: string }
   | { type: 'flagSet'; flag: string }
   | { type: 'discovery'; id: string }
-  | { type: 'npcTalked'; npcId: string };
+  | { type: 'npcTalked'; npcId: string }
+  | { type: 'regionChanged'; regionId: string };
 
 type Listener = (e: GameEvent) => void;
 
