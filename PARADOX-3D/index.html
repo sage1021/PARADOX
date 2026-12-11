@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PARADOX — 3D Experiment</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+
+      <div id="hud" class="hidden">
+        <div class="hud-left">
+          <div class="portrait" id="char-portrait">J</div>
+          <div class="hud-bars">
+            <div class="name-row"><span id="char-name">JON LEE HAN</span><span id="char-keys">1 2 3</span></div>
+            <div class="bar"><i id="hp-fill"></i></div>
+            <div class="bar sub"><i id="dodge-fill"></i></div>
+            <div class="stats"><span id="char-stats">HP 150 · DMG 26</span><span id="char-mode">DUALITY</span></div>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div id="perf">-- fps · -- tris</div>
+          <div id="quality-label">GRAPHICS: MEDIUM</div>
+        </div>
+        <div id="boss-bar" class="hidden">
+          <div class="boss-name"><span id="boss-label">SAND-BOUND WARDEN</span><span id="boss-phase">PHASE 1</span></div>
+          <div class="bar boss"><i id="boss-fill"></i></div>
+        </div>
+        <div id="prompt" class="hidden"></div>
+        <div id="hints">
+          WASD MOVE · SHIFT RUN · LMB / J ATTACK · SPACE DODGE · Q ABILITY · 1 2 3 SWITCH · E ENTER/EXIT FIGHT · ESC MENU
+        </div>
+        <div id="toast"></div>
+        <div id="floaters"></div>
+      </div>
+
+      <div id="menu">
+        <div class="menu-inner">
+          <div class="menu-kicker">3D VERTICAL SLICE · EXPERIMENT</div>
+          <h1>PARADOX</h1>
+          <p class="tagline">A WORLD THAT REMEMBERS DIFFERENTLY</p>
+          <div class="menu-rows" id="menu-rows"></div>
+          <p class="menu-note" id="menu-note">Separate experiment. The production build in PARADOX/ is unchanged.</p>
+        </div>
+      </div>
+
+      <div id="panel" class="hidden">
+        <div class="panel-inner">
+          <h2 id="panel-title">CONTROLS</h2>
+          <div id="panel-body"></div>
+          <button id="panel-close">BACK</button>
+        </div>
+      </div>
+
+      <div id="fade"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

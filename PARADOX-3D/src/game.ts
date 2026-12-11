@@ -1,0 +1,773 @@
+import * as THREE from 'three';
+import { terrainHeight, RIFT, OASIS, World, QualitySettings, Obstacle } from './world';
+import {
+  animateCharacter,
+  animateEnemy,
+  buildCharacter,
+  buildEnemy,
+  CharId,
+  CharacterRig,
+  EnemyKind,
+  EnemyRig,
+} from './models';
+
+export type Mode = 'menu' | 'play';
+
+interface CharStats {
+  name: string;
+  domain: string;
+  maxHp: number;
+  damage: number;
+  run: number;
+  walk: number;
+  range: number;
+  cooldown: number;
+  ranged: boolean;
+  accent: string;
+}
+
+export const CHAR_STATS: Record<CharId, CharStats> = {
+  jon: { name: 'JON LEE HAN', domain: 'DUALITY', maxHp: 150, damage: 26, run: 5.8, walk: 2.9, range: 2.35, cooldown: 0.28, ranged: false, accent: '#e07a68' },
+  vivian: { name: 'VIVIAN SMITH', domain: 'CHOICE-SIGHT', maxHp: 118, damage: 21, run: 6.1, walk: 3.0, range: 3.4, cooldown: 0.26, ranged: true, accent: '#6ad9cf' },
+  yu: { name: 'YU VAN GOH', domain: 'EMPTINESS', maxHp: 132, damage: 29, run: 5.6, walk: 2.8, range: 2.5, cooldown: 0.34, ranged: false, accent: '#d8d6cf' },
+};
+
+interface Enemy {
+  kind: EnemyKind;
+  rig: EnemyRig;
+  hp: number;
+  maxHp: number;
+  damage: number;
+  speed: number;
+  radius: number;
+  range: number;
+  windupTime: number;
+  cooldownTime: number;
+  state: 'idle' | 'chase' | 'windup' | 'recover' | 'dead';
+  timer: number;
+  cooldown: number;
+  hit: number;
+  knock: THREE.Vector3;
+  isBoss: boolean;
+  phase2: boolean;
+  deadTime: number;
+}
+
+interface Projectile {
+  mesh: THREE.Mesh;
+  dir: THREE.Vector3;
+  life: number;
+  damage: number;
+  owner: 'player';
+}
+
+interface Vfx {
+  obj: THREE.Object3D;
+  life: number;
+  maxLife: number;
+  grow: number;
+  spin: number;
+}
+
+interface Telegraph {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+}
+
+export interface GameCallbacks {
+  onToast(text: string): void;
+  onFloater(world: THREE.Vector3, text: string, kind?: 'normal' | 'heal' | 'boss'): void;
+  onPlayerDamaged(): void;
+  onBossChange(): void;
+}
+
+export class SliceGame {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly world: World;
+
+  mode: Mode = 'menu';
+  paused = false;
+
+  private callbacks: GameCallbacks;
+  private qualitySettings: QualitySettings;
+
+  private playerRig: CharacterRig;
+  private playerGroup: THREE.Group;
+  private pos = new THREE.Vector3(0, 0, -6);
+  private facing = 0;
+  private hp: Record<CharId, number>;
+  private active: CharId = 'jon';
+
+  private keys = new Set<string>();
+  private attackTimer = 0;
+  private attackCooldown = 0;
+  private comboStep = 0;
+  private comboWindow = 0;
+  private dodgeTimer = 0;
+  private dodgeCooldown = 0;
+  private invuln = 0;
+  private hitTimer = 0;
+  private abilityCooldown = 0;
+
+
+  private enemies: Enemy[] = [];
+  private projectiles: Projectile[] = [];
+  private vfx: Vfx[] = [];
+  private telegraphs: Telegraph[] = [];
+  private boss: Enemy | null = null;
+  riftActive = false;
+
+  camYaw = Math.PI * 0.15;
+  camPitch = 0.24;
+  camDist = 5.6;
+  private camTarget = new THREE.Vector3();
+
+  private displayChars: CharacterRig[] = [];
+  private obstacleList: Obstacle[];
+
+  constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, world: World, quality: QualitySettings, callbacks: GameCallbacks) {
+    this.scene = scene;
+    this.camera = camera;
+    this.world = world;
+    this.qualitySettings = quality;
+    this.callbacks = callbacks;
+    this.obstacleList = [...world.obstacles];
+    this.pos.set(0, terrainHeight(0, -6), -6);
+
+    this.hp = { jon: CHAR_STATS.jon.maxHp, vivian: CHAR_STATS.vivian.maxHp, yu: CHAR_STATS.yu.maxHp };
+
+    this.playerRig = buildCharacter('jon');
+    this.playerGroup = new THREE.Group();
+    this.playerGroup.add(this.playerRig.root);
+    this.playerGroup.visible = false;
+    this.scene.add(this.playerGroup);
+
+    this.buildMenuCharacters();
+  }
+
+  /* ---------- menu ---------- */
+
+  private buildMenuCharacters(): void {
+    const ids: CharId[] = ['jon', 'vivian', 'yu'];
+    ids.forEach((id, i) => {
+      const rig = buildCharacter(id);
+      rig.root.position.set(OASIS.x + (i - 1) * 1.6, 0, OASIS.z + OASIS.r - 0.6);
+      rig.root.position.y = terrainHeight(rig.root.position.x, rig.root.position.z);
+      rig.root.rotation.y = Math.PI + (i - 1) * 0.18;
+      this.scene.add(rig.root);
+      this.displayChars.push(rig);
+    });
+  }
+
+  startGame(): void {
+    this.mode = 'play';
+    this.displayChars.forEach((rig) => this.scene.remove(rig.root));
+    this.displayChars = [];
+    this.playerGroup.visible = true;
+    this.playerGroup.position.copy(this.pos);
+    this.playerGroup.position.y = terrainHeight(this.pos.x, this.pos.z);
+    this.camYaw = Math.PI * 0.15;
+    this.spawnStarterEnemies();
+  }
+
+  private spawnStarterEnemies(): void {
+    this.spawn('drone', 8, 4);
+    this.spawn('drone', -7, 9);
+    this.spawn('hunter', 12, 14);
+  }
+
+  /* ---------- input ---------- */
+
+  keyDown(code: string): void {
+    this.keys.add(code);
+    if (this.mode !== 'play' || this.paused) return;
+    if (code === 'Space') this.dodge();
+    if (code === 'KeyJ') this.attack();
+    if (code === 'KeyQ') this.useAbility();
+    if (code === 'KeyE') this.interact();
+    if (code === 'Digit1') this.setCharacter('jon');
+    if (code === 'Digit2') this.setCharacter('vivian');
+    if (code === 'Digit3') this.setCharacter('yu');
+  }
+
+  keyUp(code: string): void {
+    this.keys.delete(code);
+  }
+
+  pointerAttack(): void {
+    if (this.mode === 'play' && !this.paused) this.attack();
+  }
+
+  orbit(dx: number, dy: number): void {
+    this.camYaw -= dx * 0.0032;
+    this.camPitch = Math.min(0.85, Math.max(-0.05, this.camPitch + dy * 0.0026));
+  }
+
+  zoom(delta: number): void {
+    this.camDist = Math.min(11, Math.max(4, this.camDist + delta * 0.002));
+  }
+
+  setCharacter(id: CharId): void {
+    if (id === this.active) return;
+    this.active = id;
+    this.playerGroup.remove(this.playerRig.root);
+    this.playerRig = buildCharacter(id);
+    this.playerGroup.add(this.playerRig.root);
+    this.attackCooldown = 0;
+    this.attackTimer = 0;
+    this.callbacks.onToast(CHAR_STATS[id].name + '\n' + CHAR_STATS[id].domain);
+    this.callbacks.onBossChange();
+  }
+
+  /* ---------- combat ---------- */
+
+  private attack(): void {
+    if (this.attackCooldown > 0 || this.dodgeTimer > 0) return;
+    const stats = CHAR_STATS[this.active];
+    this.attackCooldown = stats.cooldown;
+    this.attackTimer = stats.cooldown * 0.9;
+    this.comboStep = this.comboWindow > 0 ? (this.comboStep + 1) % 3 : 0;
+    this.comboWindow = 0.55;
+    const dmg = Math.round(stats.damage * (1 + this.comboStep * 0.12));
+
+    if (stats.ranged) {
+      this.shoot(dmg);
+      return;
+    }
+
+    const origin = this.playerGroup.position.clone();
+    origin.y += 1.1;
+    const forward = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing));
+    this.spawnSlash(origin, forward, stats.accent);
+
+    for (const en of this.enemies) {
+      if (en.state === 'dead') continue;
+      const to = new THREE.Vector3().subVectors(en.rig.root.position, origin);
+      to.y = 0;
+      const dist = to.length();
+      if (dist > stats.range + en.radius) continue;
+      to.normalize();
+      if (to.dot(forward) < 0.25) continue;
+      this.damageEnemy(en, dmg);
+    }
+  }
+
+  private shoot(dmg: number): void {
+    const origin = this.playerGroup.position.clone();
+    origin.y += 1.25;
+    const dir = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing));
+    const mesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.09),
+      new THREE.MeshBasicMaterial({ color: 0x6ad9cf })
+    );
+    mesh.position.copy(origin);
+    this.scene.add(mesh);
+    this.projectiles.push({ mesh, dir, life: 0.9, damage: dmg, owner: 'player' });
+  }
+
+  private damageEnemy(en: Enemy, dmg: number): void {
+    en.hp -= dmg;
+    en.hit = 0.32;
+    en.knock.set(Math.sin(this.facing), 0, Math.cos(this.facing)).multiplyScalar(en.isBoss ? 0.12 : 0.5);
+    this.callbacks.onFloater(en.rig.root.position.clone().add(new THREE.Vector3(0, en.rig.height, 0)), String(dmg), en.isBoss ? 'boss' : 'normal');
+    if (en.isBoss && !en.phase2 && en.hp <= en.maxHp * 0.5) {
+      en.phase2 = true;
+      en.speed *= 1.35;
+      en.cooldownTime *= 0.72;
+      this.callbacks.onToast('PHASE 2\nTHE WARDEN UNBINDS THE RIFT');
+      this.callbacks.onBossChange();
+      this.spawnVfx(en.rig.root.position.clone(), 0xf0c473, 3.4, 0.7);
+    }
+    if (en.hp <= 0) this.killEnemy(en);
+  }
+
+  private killEnemy(en: Enemy): void {
+    en.hp = 0;
+    en.state = 'dead';
+    en.deadTime = 0;
+    this.spawnVfx(en.rig.root.position.clone(), en.rig.accent.getHex(), en.isBoss ? 4.2 : 1.6, 0.8);
+    if (en.isBoss) {
+      this.boss = null;
+      this.riftActive = false;
+      this.world.setRiftActive(false);
+      this.callbacks.onToast('ANOMALY STABILISED\n' + en.rig.kind.toUpperCase() + ' RETURNED TO THE RECORD');
+      this.callbacks.onBossChange();
+    }
+    this.callbacks.onBossChange();
+  }
+
+  private dodge(): void {
+    if (this.dodgeCooldown > 0 || this.dodgeTimer > 0) return;
+    this.dodgeTimer = 0.22;
+    this.dodgeCooldown = 0.9;
+    this.invuln = 0.3;
+  }
+
+  private useAbility(): void {
+    if (this.abilityCooldown > 0) return;
+    this.abilityCooldown = 5.2;
+    const stats = CHAR_STATS[this.active];
+    this.spawnVfx(this.playerGroup.position.clone(), Number('0x' + stats.accent.slice(1)), 4.5, 0.55);
+    for (const en of this.enemies) {
+      if (en.state === 'dead') continue;
+      const d = en.rig.root.position.distanceTo(this.playerGroup.position);
+      if (d < 5.2) this.damageEnemy(en, Math.round(stats.damage * 1.7));
+    }
+    this.callbacks.onToast('ABILITY · ' + stats.domain);
+  }
+
+  interact(): void {
+    if (this.mode !== 'play') return;
+    const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
+    if (d > 7 || this.riftActive) return;
+    this.spawnBoss();
+  }
+
+  spawnBoss(): void {
+    if (this.riftActive) return;
+    this.riftActive = true;
+    this.world.setRiftActive(true);
+    const boss = this.spawn('warden', RIFT.x, RIFT.z + 3.2);
+    boss.isBoss = true;
+    this.boss = boss;
+    this.callbacks.onToast('SAND-BOUND WARDEN\nELITE ANOMALY ENCOUNTER');
+    this.callbacks.onBossChange();
+  }
+
+  private spawn(kind: EnemyKind, x: number, z: number): Enemy {
+    const rig = buildEnemy(kind);
+    const y = terrainHeight(x, z);
+    rig.root.position.set(x, y, z);
+    this.scene.add(rig.root);
+    const spec =
+      kind === 'warden'
+        ? { hp: 460, dmg: 22, speed: 2.25, radius: 1.25, range: 3.5, windup: 0.95, cd: 2.9 }
+        : kind === 'hunter'
+        ? { hp: 120, dmg: 14, speed: 4.15, radius: 0.65, range: 2.2, windup: 0.7, cd: 2.2 }
+        : { hp: 58, dmg: 7, speed: 3.3, radius: 0.5, range: 1.7, windup: 0.45, cd: 1.7 };
+
+    const enemy: Enemy = {
+      kind,
+      rig,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      damage: spec.dmg,
+      speed: spec.speed,
+      radius: spec.radius,
+      range: spec.range,
+      windupTime: spec.windup,
+      cooldownTime: spec.cd,
+      state: 'idle',
+      timer: 0,
+      cooldown: 0.5,
+      hit: 0,
+      knock: new THREE.Vector3(),
+      isBoss: kind === 'warden',
+      phase2: false,
+      deadTime: 0,
+    };
+    this.enemies.push(enemy);
+    return enemy;
+  }
+
+  /* ---------- vfx ---------- */
+
+  private spawnVfx(at: THREE.Vector3, color: number, radius: number, life: number): void {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 1, 32),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.copy(at);
+    mesh.position.y += 0.12;
+    this.scene.add(mesh);
+    this.vfx.push({ obj: mesh, life, maxLife: life, grow: radius, spin: 2 });
+  }
+
+  private spawnSlash(at: THREE.Vector3, dir: THREE.Vector3, accent: string): void {
+    const arc = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 2.2, 24, 1, -0.9, 1.8),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(accent), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    );
+    arc.rotation.x = -Math.PI / 2;
+    arc.rotation.z = Math.atan2(dir.x, dir.z);
+    arc.position.copy(at);
+    arc.position.y += 0.25;
+    this.scene.add(arc);
+    this.vfx.push({ obj: arc, life: 0.22, maxLife: 0.22, grow: 1.15, spin: 5 });
+  }
+
+  /* ---------- update ---------- */
+
+  update(dt: number, time: number): void {
+    if (this.mode === 'menu') {
+      this.updateMenuCamera(time);
+      this.animateDisplay(time);
+      this.updateVfx(dt);
+      return;
+    }
+    if (this.paused) return;
+
+    this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.attackTimer = Math.max(0, this.attackTimer - dt);
+    this.comboWindow = Math.max(0, this.comboWindow - dt);
+    this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
+    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.hitTimer = Math.max(0, this.hitTimer - dt);
+    this.abilityCooldown = Math.max(0, this.abilityCooldown - dt);
+
+    this.updateMovement(dt);
+    this.updateEnemies(dt, time);
+    this.updateProjectiles(dt);
+    this.updateVfx(dt);
+    this.updateCamera(dt);
+    this.animatePlayer(time);
+    this.world.update(time, this.camera);
+  }
+
+  private updateMenuCamera(time: number): void {
+    const focusZ = OASIS.z + OASIS.r - 0.6;
+    const r = 11.4 + Math.sin(time * 0.16) * 0.8;
+    const a = Math.PI * 0.5 + Math.sin(time * 0.09) * 0.55;
+    const cx = OASIS.x + Math.cos(a) * r;
+    const cz = focusZ + Math.sin(a) * r;
+    const cy = terrainHeight(cx, cz) + 3.9 + Math.sin(time * 0.2) * 0.2;
+    this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.04);
+    // Aim left of the group so the three characters sit clear of the menu text.
+    const look = new THREE.Vector3(OASIS.x - 7.4, terrainHeight(OASIS.x, focusZ) + 1.5, focusZ);
+    this.camTarget.lerp(look, 0.06);
+    this.camera.lookAt(this.camTarget);
+    this.world.update(time, this.camera);
+  }
+
+  private animateDisplay(time: number): void {
+    this.displayChars.forEach((rig, i) => {
+      animateCharacter(rig, {
+        time: time + i * 1.3,
+        speed: 0,
+        moving: false,
+        running: false,
+        attacking: 0,
+        dodge: 0,
+        hit: 0,
+      });
+    });
+  }
+
+  private updateMovement(dt: number): void {
+    const stats = CHAR_STATS[this.active];
+    let ix = 0;
+    let iz = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iz += 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iz -= 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+
+    const run = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const speed = this.dodgeTimer > 0 ? 13 : run ? stats.run : stats.walk;
+
+    let wx = 0;
+    let wz = 0;
+    if (ix !== 0 || iz !== 0) {
+      const len = Math.hypot(ix, iz);
+      ix /= len;
+      iz /= len;
+      const cos = Math.cos(this.camYaw);
+      const sin = Math.sin(this.camYaw);
+      wx = ix * cos + iz * sin;
+      wz = -ix * sin + iz * cos;
+      this.facing = Math.atan2(wx, wz);
+    } else if (this.dodgeTimer > 0) {
+      // Dodge always carries the character forward, even with no key held.
+      wx = Math.sin(this.facing);
+      wz = Math.cos(this.facing);
+    }
+    if (wx !== 0 || wz !== 0) {
+      this.pos.x += wx * speed * dt;
+      this.pos.z += wz * speed * dt;
+    }
+
+    this.collide();
+
+    this.pos.y = terrainHeight(this.pos.x, this.pos.z);
+    this.playerGroup.position.set(this.pos.x, this.pos.y, this.pos.z);
+    this.playerGroup.rotation.y = this.facing;
+  }
+
+  private collide(): void {
+    for (const o of this.obstacleList) {
+      const dx = this.pos.x - o.x;
+      const dz = this.pos.z - o.z;
+      const d = Math.hypot(dx, dz);
+      const min = o.r + 0.35;
+      if (d < min && d > 0.0001) {
+        this.pos.x = o.x + (dx / d) * min;
+        this.pos.z = o.z + (dz / d) * min;
+      }
+    }
+    const r = Math.hypot(this.pos.x, this.pos.z);
+    if (r > 74) {
+      this.pos.x = (this.pos.x / r) * 74;
+      this.pos.z = (this.pos.z / r) * 74;
+    }
+  }
+
+  private animatePlayer(time: number): void {
+    const stats = CHAR_STATS[this.active];
+    const speed = Math.hypot((this.playerGroup.position.x - this.lastPos.x) / 0.016, 0);
+    this.lastPos.copy(this.playerGroup.position);
+    animateCharacter(this.playerRig, {
+      time,
+      speed: Math.min(speed, 10),
+      moving: this.keys.size > 0 && (this.keys.has('KeyW') || this.keys.has('KeyA') || this.keys.has('KeyS') || this.keys.has('KeyD')),
+      running: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      attacking: this.attackTimer / Math.max(0.01, stats.cooldown * 0.9),
+      dodge: this.dodgeTimer / 0.22,
+      hit: this.hitTimer / 0.35,
+    });
+  }
+
+  private lastPos = new THREE.Vector3();
+
+  private updateEnemies(dt: number, time: number): void {
+    for (const en of this.enemies) {
+      if (en.state === 'dead') {
+        en.deadTime += dt;
+        const fall = Math.min(1, en.deadTime * 2.4);
+        en.rig.root.rotation.z = fall * (en.isBoss ? 1.2 : 1.5);
+        en.rig.root.position.y -= dt * (en.isBoss ? 0.4 : 0.8);
+        if (en.deadTime > 2.6) en.rig.root.visible = false;
+        continue;
+      }
+
+      en.hit = Math.max(0, en.hit - dt);
+      en.cooldown = Math.max(0, en.cooldown - dt);
+      en.rig.root.position.addScaledVector(en.knock, dt * 6);
+      en.knock.multiplyScalar(1 - Math.min(1, dt * 8));
+
+      const toPlayer = new THREE.Vector3().subVectors(this.playerGroup.position, en.rig.root.position);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      toPlayer.normalize();
+      const aggro = en.isBoss ? 34 : 19;
+
+      let moveSpeed = 0;
+      if (dist < aggro) {
+        if (en.state === 'idle') en.state = 'chase';
+
+        if (en.state === 'chase') {
+          if (dist > en.range) {
+            en.rig.root.position.addScaledVector(toPlayer, en.speed * dt);
+            moveSpeed = en.speed;
+            en.rig.root.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+          } else if (en.cooldown <= 0) {
+            en.state = 'windup';
+            en.timer = en.windupTime;
+            this.addTelegraph(en, en.range + 0.6, en.isBoss ? 0xf0c473 : 0xe0664f);
+          }
+        } else if (en.state === 'windup') {
+          en.timer -= dt;
+          en.rig.root.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+          if (en.timer <= 0) {
+            en.state = 'recover';
+            en.timer = 0.45;
+            en.cooldown = en.cooldownTime;
+            if (dist < en.range + 0.8) this.hurtPlayer(en.damage);
+            this.spawnVfx(en.rig.root.position.clone().addScaledVector(toPlayer, 1.1), en.isBoss ? 0xf0c473 : 0xe0664f, 1.6, 0.3);
+          }
+        } else if (en.state === 'recover') {
+          en.timer -= dt;
+          if (en.timer <= 0) en.state = 'chase';
+        }
+      } else if (en.state !== 'idle') {
+        en.state = 'idle';
+      }
+
+      en.rig.root.position.y = terrainHeight(en.rig.root.position.x, en.rig.root.position.z);
+      en.rig.root.rotation.y += (Math.atan2(toPlayer.x, toPlayer.z) - en.rig.root.rotation.y) * 0.05;
+
+      const windup = en.state === 'windup' ? 1 - en.timer / en.windupTime : 0;
+      const strike = en.state === 'recover' ? Math.max(0, en.timer / 0.45) : 0;
+      animateEnemy(en.rig, {
+        time,
+        moveSpeed,
+        windup,
+        strike,
+        hit: en.hit / 0.32,
+        phase2: en.phase2,
+      });
+    }
+
+    this.enemies = this.enemies.filter((en) => !(en.state === 'dead' && en.deadTime > 2.7));
+    this.telegraphs = this.telegraphs.filter((t) => {
+      t.life -= dt;
+      const p = 1 - t.life / t.maxLife;
+      t.mesh.scale.setScalar(0.4 + p * 0.9);
+      (t.mesh.material as THREE.MeshBasicMaterial).opacity = 0.35 * (1 - p) + 0.12;
+      if (t.life <= 0) {
+        this.scene.remove(t.mesh);
+        t.mesh.geometry.dispose();
+        (t.mesh.material as THREE.Material).dispose();
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private addTelegraph(en: Enemy, radius: number, color: number): void {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.72, radius, 28),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(en.rig.root.position.x, en.rig.root.position.y + 0.1, en.rig.root.position.z);
+    this.scene.add(mesh);
+    this.telegraphs.push({ mesh, life: en.windupTime, maxLife: en.windupTime });
+  }
+
+  private hurtPlayer(dmg: number): void {
+    if (this.invuln > 0) return;
+    this.invuln = 0.45;
+    this.hitTimer = 0.35;
+    this.hp[this.active] = Math.max(0, this.hp[this.active] - dmg);
+    this.callbacks.onPlayerDamaged();
+    this.callbacks.onFloater(this.playerGroup.position.clone().add(new THREE.Vector3(0, 1.9, 0)), '-' + dmg, 'normal');
+    if (this.hp[this.active] <= 0) this.respawn();
+  }
+
+  private respawn(): void {
+    this.hp[this.active] = CHAR_STATS[this.active].maxHp;
+    this.pos.set(0, terrainHeight(0, -6), -6);
+    this.invuln = 1.6;
+    this.callbacks.onToast('PERSPECTIVE LOST\nRETURNED TO THE WAYSTONE');
+    if (this.boss) {
+      this.boss.hp = this.boss.maxHp;
+      this.boss.state = 'idle';
+      this.boss.rig.root.position.set(RIFT.x, terrainHeight(RIFT.x, RIFT.z + 3.2), RIFT.z + 3.2);
+      this.callbacks.onBossChange();
+    }
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (const p of this.projectiles) {
+      p.life -= dt;
+      p.mesh.position.addScaledVector(p.dir, 16 * dt);
+      p.mesh.rotation.y += dt * 8;
+      for (const en of this.enemies) {
+        if (en.state === 'dead') continue;
+        if (p.mesh.position.distanceTo(en.rig.root.position.clone().add(new THREE.Vector3(0, en.rig.height * 0.5, 0))) < en.radius + 0.5) {
+          this.damageEnemy(en, p.damage);
+          p.life = 0;
+          break;
+        }
+      }
+    }
+    this.projectiles = this.projectiles.filter((p) => {
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        (p.mesh.material as THREE.Material).dispose();
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private updateVfx(dt: number): void {
+    this.vfx = this.vfx.filter((v) => {
+      v.life -= dt;
+      const p = 1 - Math.max(0, v.life) / v.maxLife;
+      v.obj.scale.setScalar(0.4 + p * v.grow);
+      v.obj.rotation.z += dt * v.spin;
+      const material = (v.obj as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      material.opacity = Math.max(0, 0.8 * (1 - p));
+      if (v.life <= 0) {
+        this.scene.remove(v.obj);
+        (v.obj as THREE.Mesh).geometry.dispose();
+        material.dispose();
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private updateCamera(dt: number): void {
+    const combat = this.enemies.some((e) => e.state !== 'dead' && e.rig.root.position.distanceTo(this.playerGroup.position) < 12);
+    const targetDist = this.boss ? this.camDist + 1.6 : combat ? this.camDist + 0.6 : this.camDist;
+    const cosPitch = Math.cos(this.camPitch);
+    const desired = new THREE.Vector3(
+      this.pos.x - Math.sin(this.camYaw) * targetDist * cosPitch,
+      this.pos.y + 1.7 + Math.sin(this.camPitch) * targetDist,
+      this.pos.z - Math.cos(this.camYaw) * targetDist * cosPitch
+    );
+    const ground = terrainHeight(desired.x, desired.z) + 0.9;
+    if (desired.y < ground) desired.y = ground;
+    this.camera.position.lerp(desired, Math.min(1, dt * 6.5));
+    this.camTarget.lerp(new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z), Math.min(1, dt * 8));
+    this.camera.lookAt(this.camTarget);
+  }
+
+  /* ---------- ui data ---------- */
+
+  get playerHp(): number {
+    return this.hp[this.active];
+  }
+
+  get playerMaxHp(): number {
+    return CHAR_STATS[this.active].maxHp;
+  }
+
+  get abilityReady(): number {
+    return 1 - this.abilityCooldown / 5.2;
+  }
+
+  get dodgeReady(): number {
+    return 1 - this.dodgeCooldown / 0.9;
+  }
+
+  get bossState(): { name: string; hp: number; maxHp: number; phase2: boolean } | null {
+    const b = this.boss;
+    if (!b || b.state === 'dead') return null;
+    return { name: 'SAND-BOUND WARDEN', hp: b.hp, maxHp: b.maxHp, phase2: b.phase2 };
+  }
+
+  get promptText(): string | null {
+    if (this.mode !== 'play') return null;
+    const d = Math.hypot(this.pos.x - RIFT.x, this.pos.z - RIFT.z);
+    if (d < 7 && !this.riftActive) return 'E — TOUCH THE BURIED MERIDIAN RIFT';
+    if (this.riftActive) return 'THE WARDEN HOLDS THE RIFT';
+    return null;
+  }
+
+  get activeChar(): CharId {
+    return this.active;
+  }
+
+  get enemyList(): Enemy[] {
+    return this.enemies;
+  }
+
+  setQuality(q: QualitySettings): void {
+    this.qualitySettings = q;
+  }
+
+  get quality(): QualitySettings {
+    return this.qualitySettings;
+  }
+
+  teleport(x: number, z: number): void {
+    this.pos.set(x, terrainHeight(x, z), z);
+    this.playerGroup.position.copy(this.pos);
+  }
+
+  get position(): THREE.Vector3 {
+    return this.pos;
+  }
+
+  get drawInfo(): { enemies: number; active: string } {
+    return { enemies: this.enemies.filter((e) => e.state !== 'dead').length, active: this.active };
+  }
+}
