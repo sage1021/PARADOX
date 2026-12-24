@@ -1,4 +1,5 @@
 import type { GraphicsQuality, NPCEntity } from './types';
+import { labelState } from './labelState';
 
 /**
  * Low-poly population NPC renderer.
@@ -313,7 +314,18 @@ export function drawPopulationNpc(
 
   ctx.restore();
 
-  // Name tag and speech bubble in screen space (unflipped)
+  if (!labelState.suppressInWorld) drawPopulationNpcLabels(ctx, n, showTags);
+}
+
+/** Name tag and speech bubble in world space (unflipped). Also called from the crisp overlay pass. */
+export function drawPopulationNpcLabels(
+  ctx: CanvasRenderingContext2D,
+  n: NPCEntity,
+  showTags = true
+): void {
+  const look = n.look;
+  if (!look) return;
+  const H = look.height;
   const tagY = n.y - 58 * H;
   if (showTags && (n.priority ?? 1) >= 2) {
     ctx.font = '500 9px "Inter", sans-serif';

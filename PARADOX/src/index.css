@@ -16,6 +16,11 @@
   }
 }
 
+.pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .font-display {
   font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
 }

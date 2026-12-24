@@ -10,7 +10,8 @@ import {
   SCRATCH_GHOST_POSE,
   SCRATCH_POSE,
 } from './characterAnim';
-import { drawPopulationNpc } from './populationRenderer';
+import { drawPopulationNpc, drawPopulationNpcLabels } from './populationRenderer';
+import { labelState } from './labelState';
 import { drawCharacterAuraVfx, drawCharacterShadow } from './characterVfx';
 import {
   CharacterAnimState,
@@ -1181,7 +1182,7 @@ export function drawNpc(
       deathProgress: 0,
       scarfTrail: [],
     });
-    if (showTags) drawNpcTag(ctx, n.x, n.y - 72, n.name, n.talkedCount === 0, n.accentColor, time);
+    if (!labelState.suppressInWorld) drawNpcLabel(ctx, n, time, showTags);
     return;
   }
 
@@ -1189,7 +1190,7 @@ export function drawNpc(
     const idleCycle = time % 6.5;
     const adj = idleCycle > 4.6 && idleCycle < 5.6 ? Math.sin((idleCycle - 4.6) * Math.PI) : 0;
     drawKarimModel(ctx, n.x, n.y, n.facing, time, 'idle', 0, quality, shadowSlip, 'observant', Math.sin(time * 0.85) * 0.5, adj);
-    if (showTags) drawNpcTag(ctx, n.x, n.y - 60, 'Karim (Echo)', n.talkedCount === 0, '#e0b263', time);
+    if (!labelState.suppressInWorld) drawNpcLabel(ctx, n, time, showTags);
     return;
   }
 
@@ -1296,7 +1297,30 @@ export function drawNpc(
   ctx.fill();
   ctx.restore();
 
-  if (showTags) drawNpcTag(ctx, n.x, n.y - 66, n.name, n.talkedCount === 0, n.accentColor, time);
+  if (!labelState.suppressInWorld) drawNpcLabel(ctx, n, time, showTags);
+}
+
+/**
+ * Draws the name tag (and speech bubble) for one NPC. Shared by the low-res
+ * world pass and the crisp overlay pass, so anchors never drift apart.
+ */
+export function drawNpcLabel(
+  ctx: CanvasRenderingContext2D,
+  n: NPCEntity,
+  time: number,
+  showTags = true
+): void {
+  if (!showTags) return;
+  if (n.population) {
+    drawPopulationNpcLabels(ctx, n, showTags);
+    return;
+  }
+  if (n.characterId === 'karim') {
+    drawNpcTag(ctx, n.x, n.y - 60, 'Karim (Echo)', n.talkedCount === 0, '#e0b263', time);
+    return;
+  }
+  const dy = n.characterId === 'vivian' || n.characterId === 'yu' ? 72 : 66;
+  drawNpcTag(ctx, n.x, n.y - dy, n.name, n.talkedCount === 0, n.accentColor, time);
 }
 
 function drawNpcTag(

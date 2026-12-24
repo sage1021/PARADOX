@@ -1,0 +1,184 @@
+# PARADOX 2D — QA Report
+
+Date: 24 December 2026. Build: PARADOX 2D pixel build, `package.json` name
+`paradox-2d`.
+
+## 1. Automated checks
+
+| Check | Command | Result |
+| --- | --- | --- |
+| TypeScript | `npx tsc --noEmit` in `PARADOX/` | Pass, exit 0 |
+| Production build | `npm run build` in `PARADOX/` | Pass, exit 0, `dist/index.html` 768.56 kB (225.78 kB gzip) |
+
+The checks were run after the cleanup and after the save fix described below.
+
+## 2. Browser checks
+
+Environment: cloud browser (Chromium) driven with Playwright, viewport
+1280 × 720, dev server `npm run dev -- --port 3001 --host 0.0.0.0`, page loaded
+through the preview hostname. Engine state was read and set through the
+dev-only handle `window.__paradox` where a test needed a specific setup; all
+entrances, prompts, movement and exits used the real input path.
+
+### Title and presentation
+
+| Check | Result |
+| --- | --- |
+| Browser title | `PARADOX — The Pixel Continent · 2D` |
+| Fresh start, empty local storage | Title phase, no save, no Continue button; rows show New Game, Settings, Credits |
+| Pixel grid at high quality | 640 × 360, block 2 |
+| Pixel grids at low / medium quality (earlier pass) | 320 × 180 block 4; 427 × 240 block 3 |
+| Frame rate while playing | 60 fps |
+
+Earlier pass, same build: New Game; movement +140 units; mouse attack;
+ability key; `M` opens the atlas and `Esc` returns to play; atlas fast travel
+to Silt Oasis lands at (1320, 2357) in `desert`; Buried Sanctum entry with
+crisp EXIT and prompt; no page errors.
+
+### Save and load
+
+All checks used save key `paradox_evolution_save_v2`.
+
+1. **Fresh save absent.** After `localStorage.clear()` and reload: title,
+   `hasSave = false`, no Continue row, storage key is `null`.
+2. **Write and read.** New Game, opening dialogue, pick the first choice
+   (Take the drifting compass and inspect the square). Set state through the
+   harness to unique values: character Vivian, position (2460, 2385), shards
+   777, level 4, XP 321, insight 9, flag `qa_save_marker`, lore marker
+   `qa_lore_marker`, Waystone 0 discovered, Vivian unlocked. Call save. Stored
+   JSON has `version: 2` and holds every value: `activeChar: vivian`,
+   `unlockedChars: [jon, vivian]`, position, shards, level, XP, insight, both
+   markers.
+3. **Continue.** After reload the title shows `01 CONTINUE`, `02 NEW GAME`,
+   `03 SETTINGS`, `04 CREDITS`. Continue restores the saved state: phase
+   playing, active character Vivian, position (2460, 2385), region
+   `settlement`, both markers true, Waystone 0 discovered, both characters
+   unlocked. Shards, level, XP and insight differed from the manual values by a
+   known amount because the running game awarded a quest reward and a level-up
+   for the fabricated state before the reload; the value in storage and the
+   value after Continue match.
+4. **Exact round trip.** Stored: shards 4321, insight 7, flag `qa_roundtrip`,
+   position (2390, 2330), character Vivian, unlocked `[jon, vivian]`, lore
+   marker. After reload and Continue: shards 4321, insight 7, flag true,
+   position (2390, 2330), character Vivian, unlocked `[jon, vivian]`, lore
+   marker true. Exact match.
+5. **Save inside a dungeon.** Found bug, fixed, re-checked. Details below.
+
+#### Bug found and fixed: saving inside a dungeon
+
+- Before: enter the Buried Sanctum, move to interior position (600, 210), save.
+  The stored position was the interior coordinate (600, 210). After reload and
+  Continue the player appeared in the overworld rainforest at (600, 210),
+  far from the entrance, because loading always resumes in the overworld.
+- Cause: `saveGame()` stored `playerX` / `playerY` directly, without noting
+  that they were interior coordinates.
+- Fix in `src/game/engine.ts`: when `interior.activeId` is set, the save stores
+  `interior.returnX` / `interior.returnY` (the entrance position) instead. Save
+  format, keys and version are unchanged.
+- After: enter the Buried Sanctum from (2185, 2010), move to (600, 210), save.
+  Stored position is (2185, 2010). After reload and Continue the player is at
+  (2185, 2010) in `settlement`, `inDungeon = false`, `dungeonFound_dungeon_sanctum`
+  is true and the test flag survives.
+
+### Dungeon sweep
+
+Each dungeon was entered from the world with the real `F` key after placing the
+player at its entrance. Movement used the real `D` key for 450 ms. Exit was
+used with `F` at the entry-room beacon after walking back.
+
+| Dungeon | Region | Gate used | Entry prompt | Spawn (x, y) | Move Δx | Exit prompt | Exit (x, y) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The Buried Sanctum | settlement | none | `Investigate: The Buried Sanctum` | 290, 210 | +155 | `Leave The Buried Sanctum` | 2185, 2010 |
+| Whispering Cavern | rainforest | none | `Investigate: Whispering Cavern` | 240, 170 | +155 | `Leave Whispering Cavern` | 1634, 920 |
+| Sun-Bleached Sanctum | desert | solved `puz_desert_chamber` | `Investigate: Sun-Bleached Sanctum` | 310, 220 | +160 | `Leave Sun-Bleached Sanctum` | 1180, 1750 |
+| Buried Archive Annex | settlement | `item_sanctum_key` in shared pack | `Investigate: Buried Archive Annex` | 250, 170 | +156 | `Leave Buried Archive Annex` | 2525, 2220 |
+
+Notes:
+
+- After walking east inside the Sun-Bleached Sanctum and the Buried Archive
+  Annex, the prompt changed to `Turn Sunlet A` and `Turn Cog A`, so puzzle
+  devices inside the rooms answer the interact key.
+- Each exit returned the player to the entrance area in the correct region.
+- Pixel grid during interior checks: 640 × 360, block 2, high quality.
+- No page errors during the sweep.
+
+### Cleanup review (fresh eyes)
+
+The uncommitted pixel-art changes were reviewed and simplified:
+
+- Removed the dead dither path from `pixelPass.ts` (unused `BAYER4` table,
+  `PIXEL_DITHER_STRENGTH`, and per-pixel dither offset) and replaced the
+  repeated clamp code with `clamp255` and `sCurve` helpers. The grade output is
+  the same; the file is shorter and easier to read.
+- `ParadoxRenderer.render()` returns `void` again; its `RenderState` return
+  value was ignored everywhere.
+- Added `ParadoxRenderer.getEntryRoom()` so the interior EXIT beacon and the
+  crisp EXIT label use one lookup instead of two copies.
+- NPC tag placement now lives in one shared `drawNpcLabel()` function used by
+  both the low-res world pass and the crisp overlay; the three duplicated
+  anchor branches are gone.
+- Corrected comments that still mentioned dithering.
+
+## 3. Screenshots
+
+All in `PARADOX/qa/`. New this pass (1280 × 720):
+
+| File | Content |
+| --- | --- |
+| `pixel2d-dungeon-sanctum.png` | Buried Sanctum, entry room, blue shadow and ember pool, crisp prompt and EXIT |
+| `pixel2d-dungeon-cavern.png` | Whispering Cavern entry with warm light and cave props |
+| `pixel2d-dungeon-temple.png` | Sun-Bleached Sanctum entry, prism device, sun symbol |
+| `pixel2d-dungeon-lab.png` | Buried Archive Annex entry with cyan laboratory lights |
+
+From the earlier pixel pass (same build):
+
+| File | Content |
+| --- | --- |
+| `pixel2d-title.png` | PARADOX title menu with kicker and footer |
+| `pixel2d-settlement.png` | Still Quarter plaza, high quality pixel grid |
+| `pixel2d-village.png` | Still Quarter meadow with redrawn houses and trees |
+| `pixel2d-rainforest.png` | Emerald Canopy waterfall pool, trees and ruins |
+| `pixel2d-desert.png` | Ash-Silt oasis, palms and the Overlap Span |
+| `pixel2d-fractured.png` | Split Mesa waystone and rifts |
+| `pixel2d-coast.png` | Tideglass harbor, coastal houses and bridge |
+| `pixel2d-interior.png` | Buried Sanctum lighting |
+| `pixel2d-atlas.png` | Continent Atlas modal |
+| `pixel2d-quality-low.png` | Low quality grid (320 × 180) |
+| `pixel2d-quality-medium.png` | Medium quality grid (427 × 240) |
+
+Older screenshots in the folder (`menu-*.png`, `boss-*.png`, `dungeon-*.png`,
+`play-*.png`, `population-*.png`, `water-wade.png`, `chain-*.png`,
+`quest-*.png`, `journal-*.png`, `enemies-standard.png`,
+`region-population-*.png`) come from earlier passes before the pixel update.
+
+## 4. Not rechecked after the pixel pass
+
+- A full elite boss fight from start to defeat (the bosses were verified in an
+  earlier pass before the pixel-art update).
+- Touch and mobile layouts at phone widths (menu and settings were checked in
+  an earlier pass).
+- Audio output was not listened to in this pass.
+- The Codex, inventory, shop, quest chain and mutation flows were not exercised
+  again in this pass; their code paths were not changed by this update.
+
+## 5. How to repeat the key checks
+
+```bash
+cd PARADOX
+npm ci
+npx tsc --noEmit && npm run build
+npm run dev -- --port 3001 --host 0.0.0.0
+```
+
+In the browser at 1280 × 720:
+
+1. Clear site storage and reload. The title must show New Game, Settings,
+   Credits and no Continue.
+2. Start New Game, finish the opening dialogue, then enter a dungeon, save by
+   interacting with anything, reload, press Continue. You must stand at the
+   dungeon entrance, not inside or at interior coordinates.
+3. Enter each of the four dungeons with `F`, walk, and press `F` at the entry
+   room beacon to leave. The prompt must read `Investigate: <name>` outside and
+   `Leave <name>` inside.
+4. Check the browser console for page errors.
+```

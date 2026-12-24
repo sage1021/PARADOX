@@ -1,4 +1,5 @@
-import { drawEnemy, drawNpc, drawPlayableCharacter } from './characterRenderer';
+import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
+import { labelState } from './labelState';
 import { PLAYABLE_CHARACTERS } from './characters';
 import {
   drawChoiceSightZone,
@@ -124,6 +125,8 @@ export class ParadoxRenderer {
   private dungeonRenderer = new DungeonRenderer();
   private drawPool: DrawEntry[] = [];
   private drawCount = 0;
+  /** True while the base world is rasterised into the low-res pixel buffer; text is deferred to renderOverlay. */
+  private pixelMode = false;
   private minimapBase: HTMLCanvasElement | null = null;
   private minimapSize = 0;
   private vignetteCache = new Map<PlayableCharacterId, HTMLCanvasElement>();
@@ -149,6 +152,8 @@ export class ParadoxRenderer {
   }
 
   public render(ctx: CanvasRenderingContext2D, w: number, h: number, state: RenderState): void {
+    this.pixelMode = true;
+    labelState.suppressInWorld = true;
     if (state.inInterior && state.dungeon) {
       this.renderInterior(ctx, w, h, state, state.dungeon);
       return;
@@ -437,8 +442,8 @@ export class ParadoxRenderer {
           }
           if (state.phase !== 'title') {
             ctx.strokeStyle = def.accentColor;
-            ctx.globalAlpha = 0.34;
-            ctx.lineWidth = 1.8;
+            ctx.globalAlpha = 0.56;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
             ctx.ellipse(state.playerX, state.playerY + 3, 21, 10, 0, 0, Math.PI * 2);
             ctx.stroke();
@@ -649,6 +654,67 @@ export class ParadoxRenderer {
     }
   }
 
+  /** Entry room of a dungeon; the exit beacon and the EXIT label both sit at its centre. */
+  private getEntryRoom(dungeon: DungeonDef): DungeonDef['rooms'][number] {
+    return dungeon.rooms.find((r) => r.id.includes('entry')) ?? dungeon.rooms[0];
+  }
+
+  /**
+   * Full-resolution text and prompt layer drawn after the pixel pass has been
+   * upscaled, so labels stay crisp while the world underneath keeps its chunky pixels.
+   */
+  public renderOverlay(ctx: CanvasRenderingContext2D, w: number, h: number, state: RenderState): void {
+    this.pixelMode = false;
+    labelState.suppressInWorld = false;
+    const camX = state.cameraX + state.shakeX;
+    const camY = state.cameraY + state.shakeY;
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+
+    ctx.save();
+    ctx.translate(Math.round(hw - camX), Math.round(hh - camY));
+
+    if (state.inInterior && state.dungeon) {
+      const entry = this.getEntryRoom(state.dungeon);
+      ctx.save();
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#e8d49c';
+      ctx.textAlign = 'center';
+      ctx.fillText('EXIT', entry.x + entry.w * 0.5, entry.y + entry.h * 0.5 - 20);
+      ctx.restore();
+    } else {
+      const vl = camX - hw - 130;
+      const vr = camX + hw + 130;
+      const vt = camY - hh - 140;
+      const vb = camY + hh + 140;
+
+      if (2400 + 280 >= vl && 2400 - 280 <= vr && 2400 + 280 >= vt && 2400 - 280 <= vb) {
+        ctx.save();
+        ctx.translate(2400, 2400);
+        this.drawSettlementPlazaLabels(ctx);
+        ctx.restore();
+      }
+      for (const d of DUNGEON_CATALOG) {
+        if (d.entryX < vl || d.entryX > vr || d.entryY < vt || d.entryY > vb || !d.name) continue;
+        ctx.save();
+        ctx.font = '600 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(232, 223, 200, 0.82)';
+        ctx.textAlign = 'center';
+        ctx.fillText(d.name, d.entryX, d.entryY + 24);
+        ctx.restore();
+      }
+      const showTags = state.phase !== 'title';
+      for (const n of state.world.npcs) {
+        if (n.x < vl || n.x > vr || n.y < vt || n.y > vb) continue;
+        drawNpcLabel(ctx, n, state.time, showTags);
+      }
+    }
+
+    this.drawFloatingTexts(ctx, state.floatingTexts);
+    if (state.phase === 'playing' && state.interactPrompt) this.drawWorldPrompt(ctx, state.interactPrompt, state.time);
+    ctx.restore();
+  }
+
   private drawDayPhaseTint(ctx: CanvasRenderingContext2D, w: number, h: number, phase: DayPhase): void {
     if (phase === 'dawn') {
       ctx.fillStyle = 'rgba(255, 190, 140, 0.12)';
@@ -693,7 +759,8 @@ export class ParadoxRenderer {
     const col =
       weather === 'desert_haze' ? 'rgba(232, 204, 156,' : weather === 'canopy_mist' ? 'rgba(168, 232, 196,' : 'rgba(196, 226, 232,';
     const bands = quality === 'low' ? 2 : 3;
-    const alpha = weather === 'desert_haze' ? 0.055 : 0.07;
+    // Keep mist subtle so palette snapping does not turn a drifting band into a flat patch.
+    const alpha = weather === 'desert_haze' ? 0.03 : 0.035;
     ctx.fillStyle = `${col}${alpha})`;
     for (let i = 0; i < bands; i++) {
       const yy = h * (0.24 + i * 0.26) + Math.sin(time * 0.24 + i * 1.7) * 14;
@@ -714,11 +781,11 @@ export class ParadoxRenderer {
     vb: number
   ): void {
     const pal = {
-      cobble: { edge: '#4a4c46', fill: '#8e8a7e' },
-      sand_trail: { edge: '#8c6f47', fill: '#d6bc8d' },
-      forest_path: { edge: '#263b2d', fill: '#615442' },
-      broken_slate: { edge: '#36303b', fill: '#7e7682' },
-      coastal_stone: { edge: '#3f5254', fill: '#9ca8a6' },
+      cobble: { edge: '#4a4c46', fill: '#8a8577' },
+      sand_trail: { edge: '#7c5f3c', fill: '#c9ab78' },
+      forest_path: { edge: '#1f3427', fill: '#5a4c38' },
+      broken_slate: { edge: '#2f2938', fill: '#76687f' },
+      coastal_stone: { edge: '#2f4549', fill: '#8a9c9c' },
     };
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -790,7 +857,14 @@ export class ParadoxRenderer {
     }
     ctx.stroke();
 
+    if (!this.pixelMode) this.drawSettlementPlazaLabels(ctx);
+    ctx.restore();
+  }
+
+  /** Cardinal road labels carved into the plaza flagstones. */
+  private drawSettlementPlazaLabels(ctx: CanvasRenderingContext2D): void {
     // Subtle cardinal markings leading out to the 4 regions
+    ctx.save();
     ctx.font = '600 9px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(40, 38, 34, 0.72)';
@@ -947,36 +1021,62 @@ export class ParadoxRenderer {
         b.lingerTimer > 0;
 
       if (solid) {
-        ctx.fillStyle =
+        // Ink-outlined bridge deck: planks or stone slabs, a shaded far edge
+        // and four capped corner posts, so each crossing reads as built structure.
+        const ink = '#12141a';
+        const fill =
           b.kind === 'wood'
-            ? '#6b4f39'
+            ? '#7a4c2d'
             : b.kind === 'overlap'
-            ? '#70635e'
-            : b.kind === 'auroral'
-            ? 'rgba(106, 217, 207, 0.72)'
-            : '#8d8f8b';
+              ? '#5d6878'
+              : b.kind === 'auroral'
+                ? 'rgba(82, 185, 184, 0.85)'
+                : b.kind === 'sluice'
+                  ? '#6f6557'
+                  : '#9b917f';
+        ctx.fillStyle = ink;
+        ctx.fillRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+        ctx.fillStyle = fill;
         ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle =
-          b.kind === 'overlap' ? '#e07a68' : b.kind === 'auroral' ? '#c8fff8' : '#3d3935';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-
-        // Planks / stepping slabs
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
+        // Shaded far edge for depth.
+        ctx.fillStyle = 'rgba(10, 12, 18, 0.28)';
+        if (b.orientation === 'horizontal') ctx.fillRect(b.x, b.y + b.h - 12, b.w, 12);
+        else ctx.fillRect(b.x + b.w - 12, b.y, 12, b.h);
+        // Alternating plank or slab bands.
         if (b.orientation === 'horizontal') {
-          for (let x = b.x + 22; x < b.x + b.w - 10; x += 26) {
-            ctx.moveTo(x, b.y + 6);
-            ctx.lineTo(x, b.y + b.h - 6);
+          let k = 0;
+          for (let x = b.x + 14; x < b.x + b.w - 10; x += 22, k++) {
+            ctx.fillStyle = k % 2 === 0 ? 'rgba(255, 249, 234, 0.17)' : 'rgba(18, 20, 28, 0.2)';
+            ctx.fillRect(x, b.y + 5, 14, b.h - 18);
           }
         } else {
-          for (let y = b.y + 22; y < b.y + b.h - 10; y += 26) {
-            ctx.moveTo(b.x + 6, y);
-            ctx.lineTo(b.x + b.w - 6, y);
+          let k = 0;
+          for (let y = b.y + 14; y < b.y + b.h - 10; y += 22, k++) {
+            ctx.fillStyle = k % 2 === 0 ? 'rgba(255, 249, 234, 0.17)' : 'rgba(18, 20, 28, 0.2)';
+            ctx.fillRect(b.x + 5, y, b.w - 18, 14);
           }
         }
-        ctx.stroke();
+        ctx.strokeStyle = b.kind === 'overlap' ? '#e07a68' : b.kind === 'auroral' ? '#b6e3fb' : ink;
+        ctx.lineWidth = b.kind === 'overlap' ? 5 : 3;
+        ctx.strokeRect(b.x + 2.5, b.y + 2.5, b.w - 5, b.h - 5);
+        // Capped corner posts.
+        const postCap =
+          b.kind === 'stone' || b.kind === 'sluice' ? '#c4b8a0' : b.kind === 'auroral' ? '#8cdcd4' : '#c1884c';
+        const postShade =
+          b.kind === 'stone' || b.kind === 'sluice' ? '#6f6557' : b.kind === 'auroral' ? '#2d979c' : '#7a4c2d';
+        for (const [px, py] of [
+          [b.x + 8, b.y + 8],
+          [b.x + b.w - 18, b.y + 8],
+          [b.x + 8, b.y + b.h - 22],
+          [b.x + b.w - 18, b.y + b.h - 22],
+        ]) {
+          ctx.fillStyle = ink;
+          ctx.fillRect(px - 2, py - 2, 14, 18);
+          ctx.fillStyle = postCap;
+          ctx.fillRect(px, py, 10, 14);
+          ctx.fillStyle = postShade;
+          ctx.fillRect(px + 5, py, 5, 14);
+        }
       } else {
         const col = b.kind === 'overlap' ? '#e07a68' : b.kind === 'auroral' ? '#6ad9cf' : '#c8c0b0';
         ctx.save();
@@ -1566,6 +1666,7 @@ export class ParadoxRenderer {
   }
 
   private drawFloatingTexts(ctx: CanvasRenderingContext2D, list: FloatingText[]): void {
+    if (this.pixelMode) return;
     ctx.textAlign = 'center';
     for (let i = 0; i < list.length; i++) {
       const ft = list[i];
@@ -1581,6 +1682,7 @@ export class ParadoxRenderer {
   }
 
   private drawWorldPrompt(ctx: CanvasRenderingContext2D, prompt: InteractPrompt, time: number): void {
+    if (this.pixelMode) return;
     const bob = Math.sin(time * 3.8) * 2.5;
     const text = `[${prompt.key}] ${prompt.label}`;
     ctx.font = '600 11px "Inter", sans-serif';
@@ -1693,7 +1795,7 @@ export class ParadoxRenderer {
     ctx.closePath();
     ctx.stroke();
     ctx.restore();
-    if (name) {
+    if (name && !this.pixelMode) {
       ctx.save();
       ctx.font = '600 9px "JetBrains Mono", monospace';
       ctx.fillStyle = 'rgba(232, 223, 200, 0.82)';
@@ -1765,7 +1867,7 @@ export class ParadoxRenderer {
     }
 
     // Exit beacon in the entry room
-    const entry = dungeon.rooms.find((r) => r.id.includes('entry')) ?? dungeon.rooms[0];
+    const entry = this.getEntryRoom(dungeon);
     const ex = entry.x + entry.w * 0.5;
     const ey = entry.y + entry.h * 0.5;
     ctx.save();
@@ -1776,10 +1878,12 @@ export class ParadoxRenderer {
     ctx.ellipse(ex, ey + 4, 26, 13, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = '600 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#e8d49c';
-    ctx.textAlign = 'center';
-    ctx.fillText('EXIT', ex, ey - 20);
+    if (!this.pixelMode) {
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#e8d49c';
+      ctx.textAlign = 'center';
+      ctx.fillText('EXIT', ex, ey - 20);
+    }
     ctx.restore();
 
     this.drawSlashes(ctx, state.slashes);
@@ -1812,6 +1916,48 @@ export class ParadoxRenderer {
     });
 
     if (state.phase === 'playing' && state.interactPrompt) this.drawWorldPrompt(ctx, state.interactPrompt, state.time);
+
+    // Reference-style dungeon lighting: cool blue stone shadow, a warm ember
+    // pool around the player and the entry beacon, and cold crystal glints on
+    // nearby uncollected objects. The pixel pass bands these gradients into
+    // flat palette shades.
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = 'rgb(108, 122, 176)';
+    ctx.fillRect(camX - hw - 8, camY - hh - 8, w + 16, h + 16);
+    ctx.restore();
+
+    // Overlay lifts lit stone toward ember orange without painting glow into the
+    // black void outside the dungeon rooms, so light stays inside the halls.
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    const pg = ctx.createRadialGradient(state.playerX, state.playerY - 6, 8, state.playerX, state.playerY - 6, 250);
+    pg.addColorStop(0, 'rgba(255, 190, 96, 0.95)');
+    pg.addColorStop(0.45, 'rgba(244, 146, 70, 0.72)');
+    pg.addColorStop(1, 'rgba(214, 104, 66, 0)');
+    ctx.fillStyle = pg;
+    ctx.fillRect(state.playerX - 250, state.playerY - 256, 500, 500);
+    const eg = ctx.createRadialGradient(ex, ey, 4, ex, ey, 84);
+    eg.addColorStop(0, 'rgba(255, 206, 124, 0.9)');
+    eg.addColorStop(1, 'rgba(240, 160, 80, 0)');
+    ctx.fillStyle = eg;
+    ctx.fillRect(ex - 84, ey - 84, 168, 168);
+    ctx.restore();
+
+    // Cold crystal glints on nearby uncollected objects (screen blend, tight radius).
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const col of dungeon.collectibles) {
+      if (col.collected) continue;
+      if (col.x < vl - 40 || col.x > vr + 40 || col.y < vt - 40 || col.y > vb + 40) continue;
+      const cg = ctx.createRadialGradient(col.x, col.y - 2, 2, col.x, col.y - 2, 42);
+      cg.addColorStop(0, 'rgba(130, 200, 255, 0.75)');
+      cg.addColorStop(0.5, 'rgba(70, 120, 235, 0.3)');
+      cg.addColorStop(1, 'rgba(30, 60, 180, 0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(col.x - 42, col.y - 44, 84, 84);
+    }
+    ctx.restore();
 
     ctx.restore();
 

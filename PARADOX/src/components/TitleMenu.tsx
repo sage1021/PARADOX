@@ -6,9 +6,9 @@ import { ParadoxEmblem } from './Portraits';
 type MenuPanel = 'menu' | 'settings' | 'credits';
 
 const QUALITY_COPY: Record<GraphicsQuality, string> = {
-  low: 'Lightest load. No blur or heavy weather.',
-  medium: 'Balanced. Full effects with modest cost.',
-  high: 'Full vegetation, shadows and weather.',
+  low: '180 px pixel grid. Lightest load; no blur or heavy weather.',
+  medium: '240 px pixel grid. Balanced pixel detail and full effects.',
+  high: '320 px pixel grid. Finest pixels, full vegetation and weather.',
 };
 
 const DENSITY_COPY: Record<PopulationDensity, string> = {
@@ -118,8 +118,8 @@ export function TitleMenu({
           <div className="flex items-center gap-3">
             <ParadoxEmblem size={34} />
             <div className="h-[1px] flex-1 max-w-[64px] bg-gradient-to-r from-[#d9ccb2]/70 to-transparent" />
-            <span className="font-mono-tech text-[9px] uppercase tracking-[0.28em] text-[#cfc6b4]/55">
-              Prototype
+            <span className="font-mono-tech text-[9px] uppercase tracking-[0.22em] text-[#e0c285]/80">
+              PARADOX · 2D Pixel Build
             </span>
           </div>
 
@@ -130,8 +130,8 @@ export function TitleMenu({
             A world that remembers differently
           </p>
           <p className="mt-4 hidden max-w-[350px] text-[13px] leading-relaxed text-[#ded5c3]/75 sm:block">
-            Five regions share one buried record. Read what the land keeps, and decide which version of it
-            walks away.
+            Five regions share one buried record, drawn in rich pixel art. Read what the land keeps, and
+            decide which version of it walks away.
           </p>
 
           <div className="mt-5 max-w-[380px] sm:mt-7">
@@ -216,9 +216,10 @@ export function TitleMenu({
                   <ChevronLeft className="h-3.5 w-3.5" /> Back
                 </button>
                 <div className="border-t border-white/10 pt-4">
-                  <div className="font-display text-sm tracking-[0.18em] text-[#f5f0e6]">PARADOX</div>
+                  <div className="font-display text-sm tracking-[0.18em] text-[#f5f0e6]">PARADOX — 2D PIXEL BUILD</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-[#c9c0ae]/70">
-                    An interactive prototype. World, characters and records are draft material and may change.
+                    The 2D pixel-art build of PARADOX. World, characters and records are draft material and may
+                    change.
                   </p>
                   <dl className="mt-4 space-y-3 text-[11px]">
                     <div>
@@ -247,7 +248,7 @@ export function TitleMenu({
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-t from-[#04060a]/95 via-[#04060a]/70 to-transparent px-6 pb-4 pt-8 font-mono-tech text-[8px] uppercase tracking-[0.16em] text-[#cfc6b4]/50 sm:px-12 sm:text-[9px]">
         <span>WASD · ATTACK · E ABILITY · SPACE DODGE · ALT BLOCK · M MAP · J JOURNAL</span>
-        <span className="hidden sm:inline">Canvas 2D · v0.8</span>
+        <span className="hidden sm:inline">PARADOX · Canvas 2D · v0.9</span>
       </div>
     </div>
   );

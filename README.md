@@ -1,18 +1,49 @@
 # PARADOX
 
-An open-world, story-driven action RPG project developed in Unity 6.3 LTS.
+An open-world, story-driven action RPG project. The Unity 6.3 LTS target is
+described in `docs/`; the two playable web builds in this repository explore
+the world, rules and presentation.
 
 ## Project direction
 PARADOX focuses on exploration, combat, mystery, discovery, character development, hidden histories, and anomalies. The world and story are being developed incrementally. Unconfirmed story details are intentionally left open rather than treated as canon.
 
 ## Playable builds
-- `PARADOX-3D/` — the 3D game build (Three.js, TypeScript, Vite). This is the game direction.
-- `PARADOX/` — a 2D test harness. It is fast to change and checks rules and content. It is not the game.
+
+- `PARADOX-3D/` — the 3D game build (Three.js, TypeScript, Vite). This is the game direction. It uses a pixel-art presentation layer over a real 3D world.
+  Docs: [PARADOX-3D/README.md](PARADOX-3D/README.md), [PARADOX-3D/PIXEL_ART.md](PARADOX-3D/PIXEL_ART.md), [PARADOX-3D/ART_PIPELINE.md](PARADOX-3D/ART_PIPELINE.md), [PARADOX-3D/CONTROLS.md](PARADOX-3D/CONTROLS.md), [PARADOX-3D/EVALUATION.md](PARADOX-3D/EVALUATION.md).
+- `PARADOX/` — the 2D pixel build (React 19, Canvas 2D, Vite, TypeScript). A complete playable pixel-art continent used to test rules, content and the art direction. It carries the PARADOX name and title treatment.
+  Docs: [PARADOX/README.md](PARADOX/README.md), [PARADOX/PIXEL_ART.md](PARADOX/PIXEL_ART.md), [PARADOX/CONTROLS.md](PARADOX/CONTROLS.md), [PARADOX/QA.md](PARADOX/QA.md).
+
+### What the 2D pixel build contains
+
+- A 4800 × 4800 continent with five regions: The Still Quarter, Ash-Silt Reach,
+  Emerald Canopy, The Split Mesa and Tideglass Coast.
+- Three playable characters (Jon, Vivian, Yu), story NPCs, and scheduled
+  regional townsfolk with a population density setting.
+- Three common enemy types, three two-phase elites, and a 64-colour pixel pass
+  with ink outlines, clumped trees, redrawn houses and torch-lit dungeons.
+- Four dungeons: The Buried Sanctum, Whispering Cavern, Sun-Bleached Sanctum
+  and Buried Archive Annex, each with rooms, puzzles, doors, traps, enemies and
+  collectibles.
+- Combat, abilities, upgrades, equipment bound to each character, a shared
+  pack, a merchant, quest lines and chains, a codex, and the Continent Atlas
+  with fast travel.
+- Local save and load with automatic saves after meaningful actions.
+
+Quick start:
+
+```bash
+cd PARADOX
+npm ci
+npm run dev
+```
 
 ## Current repository contents
 - `docs/PARADOX_Performance_Standard_v1.0.md` — project-wide low-end performance requirements.
 - `docs/modules/PARADOX_Module8_EnemyAI_Performance_Updated.md` — Enemy AI design and implementation notes.
 - `docs/modules/PARADOX_Module9_Inventory_Performance_Updated.md` — Inventory system design and implementation notes.
+- `PARADOX-3D/` — the 3D game build, its documentation and QA screenshots.
+- `PARADOX/` — the 2D pixel build, its documentation, QA screenshots and tests record.
 
 ## Technical baseline
 - Engine: Unity 6.3 LTS.
@@ -22,7 +53,12 @@ PARADOX focuses on exploration, combat, mystery, discovery, character developmen
 - Integrated graphics must be supported through scalable rendering settings; a dedicated GPU is not a mandatory design assumption.
 
 ## Project status
-This repository currently contains project documentation, not a verified complete Unity project. The module documents are implementation plans and require integration, compilation, profiling, and testing in the actual Unity project before their systems can be considered complete.
+This repository contains project documentation, the 3D game build and the 2D
+pixel build. The Unity module documents are implementation plans and require
+integration, compilation, profiling, and testing in the actual Unity project
+before their systems can be considered complete. Region names, dungeon content
+and several records in the web builds are marked `[Proposal]` and are not
+approved canon.
 
 ## Canon and design discipline
 The Paradox Class is a system, not a conventional superhero team. The established character concepts and story constraints should be preserved. Proposed additions must be labelled as proposals until approved.

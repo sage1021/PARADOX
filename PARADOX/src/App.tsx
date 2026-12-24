@@ -59,7 +59,7 @@ export function App() {
   return (
     <div className={`relative w-screen h-screen overflow-hidden bg-[#101318] ${qualityClass}`}>
       {/* Live 2.5D Stylized Low-Poly Canvas World */}
-      <canvas ref={canvasRef} className="block w-full h-full cursor-crosshair" />
+      <canvas ref={canvasRef} className="pixel-canvas block w-full h-full cursor-crosshair" />
 
       {/* Cinematic title menu over the live Still Quarter scene */}
       {snap?.phase === 'title' && (

@@ -28,17 +28,17 @@ export class EnvRenderer {
       // Regional biome blends (5 distinct geographical environments)
       const washes: Array<{ x: number; y: number; r: number; inner: string; mid: string }> = [
         // Desert (West — warm Egyptian ochre sand)
-        { x: 760, y: 2400, r: 1580, inner: '#caa66f', mid: 'rgba(181, 148, 98, 0.85)' },
+        { x: 760, y: 2400, r: 1580, inner: '#d6ae6c', mid: 'rgba(188, 152, 98, 0.85)' },
         // Rainforest (North — deep Amazon emerald)
-        { x: 2400, y: 780, r: 1620, inner: '#2e5740', mid: 'rgba(46, 84, 62, 0.85)' },
+        { x: 2400, y: 780, r: 1620, inner: '#2f6848', mid: 'rgba(46, 100, 70, 0.85)' },
         // Darker unexplored deep-forest pocket (NW Rainforest around cave)
-        { x: 1560, y: 940, r: 680, inner: '#1c382c', mid: 'rgba(28, 56, 44, 0.65)' },
-        // Fractured (East — pale weathered slate/basalt, controlled muted mood)
-        { x: 4040, y: 2400, r: 1580, inner: '#6e636a', mid: 'rgba(92, 82, 88, 0.85)' },
-        // Coast & Wetlands (South — cool sea-grass & sandy shore)
-        { x: 2400, y: 3960, r: 1560, inner: '#5a7675', mid: 'rgba(83, 107, 110, 0.82)' },
-        // Forgotten Settlement (Center — muted dusty olive-sage meadow)
-        { x: 2400, y: 2400, r: 1020, inner: '#68735d', mid: 'rgba(92, 102, 85, 0.72)' },
+        { x: 1560, y: 940, r: 680, inner: '#1a3a2d', mid: 'rgba(26, 58, 45, 0.65)' },
+        // Fractured (East — slate-violet weathered basalt, controlled muted mood)
+        { x: 4040, y: 2400, r: 1580, inner: '#696575', mid: 'rgba(95, 91, 108, 0.85)' },
+        // Coast & Wetlands (South — sea-grass green ground with teal pools and sandy shore)
+        { x: 2400, y: 3960, r: 1560, inner: '#607c6c', mid: 'rgba(88, 110, 98, 0.82)' },
+        // Forgotten Settlement (Center — lush sunlit meadow with warmer worn ground)
+        { x: 2400, y: 2400, r: 1020, inner: '#7b9a55', mid: 'rgba(104, 134, 82, 0.78)' },
       ];
 
       for (const bw of washes) {
@@ -68,7 +68,7 @@ export class EnvRenderer {
           const h2 = Math.sin(gx * 0.37 - gy * 0.19) * 29183.1234;
           const f2 = h2 - Math.floor(h2);
 
-          g.fillStyle = f1 > 0.5 ? `rgba(255,248,228,${(0.018 + (f1 - 0.5) * 0.04).toFixed(3)})` : `rgba(12,18,16,${(0.02 + (0.5 - f1) * 0.045).toFixed(3)})`;
+          g.fillStyle = f1 > 0.5 ? `rgba(255,248,228,${(0.008 + (f1 - 0.5) * 0.02).toFixed(3)})` : `rgba(12,18,16,${(0.009 + (0.5 - f1) * 0.022).toFixed(3)})`;
           g.beginPath();
           g.moveTo(gx, gy);
           g.lineTo(gx + step, gy);
@@ -76,7 +76,7 @@ export class EnvRenderer {
           g.closePath();
           g.fill();
 
-          g.fillStyle = f2 > 0.5 ? `rgba(255,248,228,${(0.015 + (f2 - 0.5) * 0.035).toFixed(3)})` : `rgba(12,18,16,${(0.018 + (0.5 - f2) * 0.04).toFixed(3)})`;
+          g.fillStyle = f2 > 0.5 ? `rgba(255,248,228,${(0.007 + (f2 - 0.5) * 0.018).toFixed(3)})` : `rgba(12,18,16,${(0.008 + (0.5 - f2) * 0.02).toFixed(3)})`;
           g.beginPath();
           g.moveTo(gx + step, gy);
           g.lineTo(gx + step, gy + step);
@@ -95,10 +95,10 @@ export class EnvRenderer {
 
       // Soft natural transition corridors where neighbouring regions meet along cardinal roads
       const transitions: Array<{ x: number; y: number; rx: number; ry: number; col: string }> = [
-        { x: 1715, y: 2400, rx: 270, ry: 470, col: 'rgba(154, 144, 106, 0.30)' }, // Desert -> Settlement
-        { x: 3085, y: 2400, rx: 270, ry: 470, col: 'rgba(112, 100, 104, 0.30)' }, // Settlement -> Fractured
-        { x: 2400, y: 1715, rx: 470, ry: 270, col: 'rgba(76, 106, 84, 0.32)' }, // Rainforest -> Settlement
-        { x: 2400, y: 3085, rx: 470, ry: 270, col: 'rgba(96, 118, 112, 0.32)' }, // Settlement -> Coast
+        { x: 1715, y: 2400, rx: 270, ry: 470, col: 'rgba(188, 164, 112, 0.20)' }, // Desert -> Settlement
+        { x: 3085, y: 2400, rx: 270, ry: 470, col: 'rgba(108, 102, 100, 0.18)' }, // Settlement -> Fractured
+        { x: 2400, y: 1715, rx: 470, ry: 270, col: 'rgba(76, 106, 84, 0.20)' }, // Rainforest -> Settlement
+        { x: 2400, y: 3085, rx: 470, ry: 270, col: 'rgba(96, 118, 112, 0.20)' }, // Settlement -> Coast
       ];
       for (const t of transitions) {
         g.fillStyle = t.col;
@@ -131,10 +131,10 @@ export class EnvRenderer {
         const ry = rx * (0.32 + hash01(i * 5.1) * 0.22);
         g.fillStyle =
           i % 3 === 0
-            ? 'rgba(10, 26, 18, 0.16)'
+            ? 'rgba(10, 26, 18, 0.065)'
             : i % 3 === 1
-              ? 'rgba(150, 196, 140, 0.10)'
-              : 'rgba(74, 52, 32, 0.13)';
+              ? 'rgba(150, 196, 140, 0.035)'
+              : 'rgba(74, 52, 32, 0.05)';
         g.beginPath();
         g.ellipse(W(wx), W(wy), W(rx), W(ry), hash01(i * 6.3) * Math.PI, 0, Math.PI * 2);
         g.fill();
@@ -169,7 +169,7 @@ export class EnvRenderer {
       g.stroke();
 
       // Coastal wet sand band, tidal pools & shoreline foam ticks (South)
-      g.fillStyle = 'rgba(62, 84, 88, 0.28)';
+      g.fillStyle = 'rgba(120, 108, 78, 0.2)';
       g.fillRect(W(460), W(4055), W(3880), W(175));
       for (let i = 0; i < 26; i++) {
         const wx = 1550 + hash01(i * 3.3 + 300) * 1680;
@@ -195,10 +195,140 @@ export class EnvRenderer {
         const rad = 150 + hash01(i * 2.87 + 60) * 570;
         const wx = 2400 + Math.cos(a) * rad;
         const wy = 2400 + Math.sin(a) * rad;
-        g.fillStyle = i % 2 === 0 ? 'rgba(214, 202, 176, 0.10)' : 'rgba(44, 52, 40, 0.11)';
+        g.fillStyle = i % 2 === 0 ? 'rgba(214, 202, 176, 0.045)' : 'rgba(44, 52, 40, 0.075)';
         g.beginPath();
         g.ellipse(W(wx), W(wy), W(24 + hash01(i * 4.3) * 52), W(12 + hash01(i * 5.9) * 24), a, 0, Math.PI * 2);
         g.fill();
+      }
+
+      // ---- Hard-edged pixel ground detail (baked into the 1024px cache; survives the pixel pass) ----
+      {
+        const rect = (x: number, y: number, w: number, h: number, color: string) => {
+          g.fillStyle = color;
+          g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+        };
+        const rng = (seed: number) => {
+          let st = (seed * 2654435761) >>> 0;
+          return () => {
+            st = (st * 1664525 + 1013904223) >>> 0;
+            return st / 4294967296;
+          };
+        };
+
+        // Settlement meadow: grass tufts, worn patches and tiny wildflowers around the plaza.
+        const rs = rng(11);
+        for (let i = 0; i < 620; i++) {
+          const a = rs() * Math.PI * 2;
+          const rad = Math.sqrt(rs()) * 205;
+          const x = 512 + Math.cos(a) * rad;
+          const y = 512 + Math.sin(a) * rad;
+          const t = rs();
+          if (t < 0.42) {
+            rect(x, y, 1, 2 + Math.floor(rs() * 2), 'rgba(29, 52, 36, 0.42)');
+            rect(x + 1, y + 1, 1, 1, 'rgba(29, 52, 36, 0.32)');
+          } else if (t < 0.7) {
+            rect(x, y, 1 + Math.floor(rs() * 2), 1, 'rgba(184, 190, 164, 0.34)');
+            rect(x + 1, y + 1, 1, 1, 'rgba(184, 190, 164, 0.22)');
+          } else if (t < 0.87) {
+            rect(x, y, 2 + Math.floor(rs() * 3), 1 + Math.floor(rs() * 2), 'rgba(126, 140, 104, 0.32)');
+          } else {
+            const col = ['rgba(242, 238, 220, 0.85)', 'rgba(232, 196, 134, 0.8)', 'rgba(194, 178, 216, 0.75)'][
+              Math.floor(rs() * 3)
+            ];
+            rect(x, y, 1, 1, 'rgba(29, 52, 36, 0.6)');
+            rect(x, y - 1, 1, 1, col);
+            rect(x + 1, y, 1, 1, col);
+          }
+        }
+
+        // Desert: wind-carved dune dashes, pebbles and sun-bleached grains.
+        const rd = rng(37);
+        for (let i = 0; i < 190; i++) {
+          const x = 22 + rd() * 330;
+          const y = 266 + rd() * 500;
+          const len = 3 + Math.floor(rd() * 5);
+          rect(x, y, len, 1, 'rgba(245, 221, 171, 0.34)');
+          rect(x + 1, y + 1, len - 1, 1, 'rgba(79, 54, 38, 0.22)');
+        }
+        for (let i = 0; i < 300; i++) {
+          const x = 22 + rd() * 338;
+          const y = 266 + rd() * 512;
+          rect(
+            x,
+            y,
+            rd() < 0.25 ? 2 : 1,
+            1,
+            rd() < 0.5 ? 'rgba(79, 54, 38, 0.32)' : 'rgba(245, 221, 171, 0.4)'
+          );
+        }
+
+        // Rainforest: clustered canopy crowns, leaf highlights and rare bright blossoms.
+        const rr = rng(23);
+        for (let i = 0; i < 560; i++) {
+          const x = 16 + rr() * 992;
+          const y = 14 + rr() * 352;
+          const darkPocket = x < 430 && y < 320;
+          const t = rr();
+          if (t < 0.55) {
+            const w = 3 + Math.floor(rr() * 5);
+            const h = 2 + Math.floor(rr() * 3);
+            rect(x, y, w, h, darkPocket ? 'rgba(19, 48, 38, 0.36)' : 'rgba(23, 58, 45, 0.28)');
+            rect(x + 1, y, w - 2, 1, darkPocket ? 'rgba(58, 111, 82, 0.32)' : 'rgba(92, 148, 114, 0.34)');
+          } else if (t < 0.86) {
+            rect(x, y, 2, 1, 'rgba(136, 187, 149, 0.32)');
+            rect(x + 1, y + 1, 1, 1, 'rgba(184, 224, 196, 0.3)');
+          } else {
+            rect(x, y, 1, 1, rr() < 0.7 ? 'rgba(184, 224, 196, 0.75)' : 'rgba(232, 196, 134, 0.68)');
+          }
+        }
+
+        // Fractured mesa: violet-slate slabs, exposed light edges and jagged hairline cracks.
+        const rf = rng(41);
+        for (let i = 0; i < 400; i++) {
+          const x = 666 + rf() * 330;
+          const y = 258 + rf() * 540;
+          const t = rf();
+          const w = 2 + Math.floor(rf() * 5);
+          if (t < 0.5) {
+            rect(x, y, w, 1 + Math.floor(rf() * 3), 'rgba(47, 41, 56, 0.32)');
+          } else if (t < 0.82) {
+            rect(x, y, w, 1, 'rgba(194, 178, 216, 0.28)');
+          } else {
+            rect(x, y, 1, 2 + Math.floor(rf() * 3), 'rgba(47, 41, 56, 0.42)');
+          }
+        }
+        const rc = rng(43);
+        g.strokeStyle = 'rgba(11, 15, 20, 0.42)';
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let i = 0; i < 30; i++) {
+          let x = 676 + rc() * 314;
+          let y = 268 + rc() * 520;
+          g.moveTo(x, y);
+          for (let seg = 0; seg < 5; seg++) {
+            x += 2 + rc() * 4;
+            y += (rc() - 0.5) * 5;
+            g.lineTo(x, y);
+          }
+        }
+        g.stroke();
+
+        // Coast: reed clumps, shallow marsh glints and pale shell/sand specks.
+        const rk = rng(53);
+        for (let i = 0; i < 420; i++) {
+          const x = 22 + rk() * 986;
+          const y = 700 + rk() * 250;
+          const t = rk();
+          if (t < 0.34) {
+            rect(x, y, 2 + Math.floor(rk() * 5), 1 + Math.floor(rk() * 2), 'rgba(42, 98, 116, 0.38)');
+            rect(x + 1, y, 1, 1, 'rgba(130, 204, 214, 0.6)');
+          } else if (t < 0.74) {
+            rect(x, y - 2, 1, 3, 'rgba(38, 77, 58, 0.55)');
+            rect(x + 1, y - 1, 1, 2, 'rgba(92, 148, 114, 0.45)');
+          } else {
+            rect(x, y, 1, 1, 'rgba(245, 221, 171, 0.4)');
+          }
+        }
       }
 
       // Subtle continent horizon border
@@ -251,64 +381,181 @@ export class EnvRenderer {
     const g = c.getContext('2d');
     if (g) {
       g.translate(64, 114);
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
       if (kind === 'tree_birch') {
-        // Pale faceted trunk
-        g.fillStyle = '#c4bdb0';
-        g.fillRect(-5.5, -44, 11, 46);
-        g.fillStyle = '#4a4640';
-        g.fillRect(-5.5, -32, 6, 2.5);
-        g.fillRect(-1, -18, 6.5, 2.5);
-        // Stylized low-poly faceted canopy
-        drawFacetedCrown(g, 0, -58, 34, 28, '#3a5442', '#527358', '#749674');
-      } else if (kind === 'kapok_tree') {
-        // Thick Amazonian buttress roots + wide low-poly umbrella canopy
-        g.fillStyle = '#4a372a';
+        // Pale birch trunk with ink outline, bark marks and root flares.
+        g.fillStyle = '#151a1c';
         g.beginPath();
-        g.moveTo(-22, 4);
-        g.lineTo(-9, -20);
-        g.lineTo(-7, -56);
-        g.lineTo(7, -56);
-        g.lineTo(9, -20);
-        g.lineTo(22, 4);
-        g.lineTo(6, -4);
-        g.lineTo(-6, -4);
+        g.moveTo(-9, 4);
+        g.lineTo(-13, -2);
+        g.lineTo(-6, -6);
+        g.lineTo(-6.5, -46);
+        g.lineTo(6.5, -46);
+        g.lineTo(6, -6);
+        g.lineTo(13, -2);
+        g.lineTo(9, 4);
         g.closePath();
         g.fill();
-        drawFacetedCrown(g, 0, -68, 48, 30, '#183b2c', '#255c42', '#3f855f');
-        // Subtle hanging vines
-        g.strokeStyle = 'rgba(110, 186, 134, 0.55)';
-        g.lineWidth = 1.6;
+        g.fillStyle = '#b6a58a';
+        g.fillRect(-5, -45, 10, 47);
+        g.fillStyle = '#8a765d';
+        g.fillRect(1, -45, 4, 47);
+        g.fillStyle = '#e0d2b8';
+        g.fillRect(-5, -45, 2.5, 45);
+        g.fillStyle = '#30231b';
+        g.fillRect(-5, -34, 6, 2.6);
+        g.fillRect(0, -22, 5, 2.6);
+        g.fillRect(-4, -11, 4, 2.2);
+        g.fillRect(-9, 0, 4, 4);
+        g.fillRect(5, -1, 4, 5);
+        drawLeafCrown(
+          g,
+          [
+            [-16, -52, 18],
+            [16, -50, 18],
+            [0, -64, 20],
+            [-6, -40, 16],
+            [19, -37, 13],
+            [-21, -37, 13],
+          ],
+          { ink: '#0d1a15', dark: '#143a27', mid: '#28683e', light: '#4aa24f', bright: '#97d46a' }
+        );
+      } else if (kind === 'kapok_tree') {
+        // Thick buttress roots with ink outline and a wide clumped canopy.
+        g.fillStyle = '#0f1513';
         g.beginPath();
-        g.moveTo(-26, -54);
-        g.lineTo(-24, -22);
-        g.moveTo(22, -52);
-        g.lineTo(24, -18);
+        g.moveTo(-25, 5);
+        g.lineTo(-11, -18);
+        g.lineTo(-8, -58);
+        g.lineTo(8, -58);
+        g.lineTo(11, -18);
+        g.lineTo(25, 5);
+        g.lineTo(9, -2);
+        g.lineTo(-9, -2);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#5a3824';
+        g.beginPath();
+        g.moveTo(-21, 2);
+        g.lineTo(-8, -18);
+        g.lineTo(-5.5, -56);
+        g.lineTo(5.5, -56);
+        g.lineTo(8, -18);
+        g.lineTo(21, 2);
+        g.lineTo(5, -4);
+        g.lineTo(-5, -4);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#7a4c2d';
+        g.beginPath();
+        g.moveTo(-21, 2);
+        g.lineTo(-8, -18);
+        g.lineTo(-5.5, -56);
+        g.lineTo(0, -56);
+        g.lineTo(-1, -16);
+        g.lineTo(-7, 2);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#2a1914';
+        g.fillRect(-2, -40, 2.5, 26);
+        g.fillRect(-5, -30, 3, 8);
+        drawLeafCrown(
+          g,
+          [
+            [-32, -62, 22],
+            [0, -76, 26],
+            [32, -62, 22],
+            [-17, -46, 22],
+            [18, -46, 22],
+            [45, -43, 15],
+            [-46, -43, 15],
+          ],
+          { ink: '#0a1411', dark: '#143a27', mid: '#1d5032', light: '#368447', bright: '#97d46a' }
+        );
+        // Sunlit speckles and hanging vines.
+        g.fillStyle = '#c2e784';
+        for (const [lx, ly] of [[-20, -74], [-6, -86], [8, -80], [24, -70], [-34, -62], [38, -56]]) {
+          g.beginPath();
+          g.arc(lx, ly, 2.4, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.strokeStyle = '#143a27';
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.moveTo(-28, -50);
+        g.quadraticCurveTo(-31, -36, -25, -22);
+        g.moveTo(23, -48);
+        g.quadraticCurveTo(27, -34, 22, -18);
+        g.stroke();
+        g.strokeStyle = '#6cbd58';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(-28, -50);
+        g.quadraticCurveTo(-31, -36, -25, -22);
+        g.moveTo(23, -48);
+        g.quadraticCurveTo(27, -34, 22, -18);
         g.stroke();
       } else {
-        // Oasis Palm: curved segmented low-poly trunk + sharp polygonal fronds
-        g.strokeStyle = '#73563a';
-        g.lineWidth = 9;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(0, 2);
-        g.quadraticCurveTo(-8, -32, 4, -64);
+        // Oasis palm: ink-outlined curved trunk and drooping two-tone fronds.
+        const trunk = () => {
+          g.beginPath();
+          g.moveTo(0, 3);
+          g.quadraticCurveTo(-9, -32, 4, -64);
+        };
+        g.strokeStyle = '#10161a';
+        g.lineWidth = 11.5;
+        trunk();
         g.stroke();
+        g.strokeStyle = '#7a4c2d';
+        g.lineWidth = 7;
+        trunk();
+        g.stroke();
+        g.strokeStyle = '#c1884c';
+        g.lineWidth = 2.2;
+        g.setLineDash([4, 5]);
+        trunk();
+        g.stroke();
+        g.setLineDash([]);
         const fronds: Array<[number, number, string]> = [
-          [-38, -52, '#3c6b42'],
-          [-26, -82, '#518552'],
-          [16, -88, '#669e60'],
-          [42, -64, '#477a4a'],
-          [32, -40, '#335c39'],
-          [-14, -40, '#2f5435'],
+          [-40, -46, '#368447'],
+          [-28, -84, '#4aa24f'],
+          [14, -90, '#6cbd58'],
+          [44, -64, '#4aa24f'],
+          [36, -38, '#28683e'],
+          [-16, -34, '#1d5032'],
         ];
         for (const [fx, fy, col] of fronds) {
-          g.fillStyle = col;
+          g.strokeStyle = '#0e2118';
+          g.lineWidth = 10;
           g.beginPath();
           g.moveTo(4, -64);
-          g.lineTo((4 + fx) * 0.5, Math.min(-64, fy) - 8);
-          g.lineTo(fx, fy);
-          g.lineTo((4 + fx) * 0.5, (fy - 64) * 0.5 + 4);
-          g.closePath();
+          g.quadraticCurveTo((4 + fx) * 0.5, Math.min(-64, fy) - 10, fx, fy);
+          g.stroke();
+          g.strokeStyle = col;
+          g.lineWidth = 6;
+          g.beginPath();
+          g.moveTo(4, -64);
+          g.quadraticCurveTo((4 + fx) * 0.5, Math.min(-64, fy) - 10, fx, fy);
+          g.stroke();
+          g.strokeStyle = '#c2e784';
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(4, -66);
+          g.quadraticCurveTo((4 + fx) * 0.5, Math.min(-64, fy) - 13, fx, fy - 3);
+          g.stroke();
+        }
+        // Coconuts under the crown.
+        g.fillStyle = '#10161a';
+        for (const [cx, cy] of [[-3, -58], [8, -56], [2, -52]]) {
+          g.beginPath();
+          g.arc(cx, cy, 4.4, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = '#5a3824';
+        for (const [cx, cy] of [[-3, -58], [8, -56], [2, -52]]) {
+          g.beginPath();
+          g.arc(cx, cy, 2.6, 0, Math.PI * 2);
           g.fill();
         }
       }
@@ -485,32 +732,175 @@ export class EnvRenderer {
         ctx.fill();
       }
       const isCoast = p.kind === 'coastal_house';
-      // Faceted walls (left sunlit, right shaded)
-      ctx.fillStyle = isCoast ? '#b8c7c9' : '#c9bfa8';
-      ctx.fillRect(-44 * s, -44 * s, 50 * s, 52 * s);
-      ctx.fillStyle = isCoast ? '#92a5a8' : '#a89d86';
-      ctx.fillRect(6 * s, -44 * s, 38 * s, 52 * s);
-      // Slightly ajar dark door & unlit windows (recently abandoned mood!)
-      ctx.fillStyle = '#2d2622';
-      ctx.fillRect(-10 * s, -22 * s, 18 * s, 30 * s);
-      ctx.fillStyle = '#3b464f';
-      ctx.fillRect(-33 * s, -26 * s, 13 * s, 12 * s);
-      ctx.fillRect(19 * s, -26 * s, 13 * s, 12 * s);
-      // Angular low-poly pitched roof
-      ctx.fillStyle = isCoast ? '#405d69' : '#634942';
+      const inkCol = '#12141a';
+      const beam = '#3a2318';
+      const roofLight = isCoast ? '#3f6070' : '#8a5630';
+      const roofDark = isCoast ? '#27404c' : '#5a3824';
+      const plaster = isCoast ? '#d2d6cc' : '#e6d6b4';
+      const plasterShade = isCoast ? '#9fb3b4' : '#b99e7c';
+
+      // Ink silhouettes for the house body and gable, so the sprite reads as a
+      // solid outlined object before any interior detail is added.
+      ctx.fillStyle = inkCol;
+      ctx.fillRect(-47 * s, -47 * s, 96 * s, 58 * s);
       ctx.beginPath();
-      ctx.moveTo(-52 * s, -40 * s);
-      ctx.lineTo(0, -78 * s);
-      ctx.lineTo(0, -40 * s);
+      ctx.moveTo(-56 * s, -36 * s);
+      ctx.lineTo(0, -82 * s);
+      ctx.lineTo(56 * s, -36 * s);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = isCoast ? '#2e454f' : '#4a3530';
+
+      // Plaster walls: left side lit, right side shaded.
+      ctx.fillStyle = plaster;
+      ctx.fillRect(-44 * s, -44 * s, 50 * s, 52 * s);
+      ctx.fillStyle = plasterShade;
+      ctx.fillRect(6 * s, -44 * s, 38 * s, 52 * s);
+      ctx.fillStyle = isCoast ? '#b6c0b8' : '#d0bc96';
+      for (let i = 0; i < 9; i++) {
+        ctx.fillRect((-39 + ((i * 17) % 40)) * s, (-40 + ((i * 23) % 42)) * s, 4 * s, 2 * s);
+      }
+
+      // Stone foundation course.
+      ctx.fillStyle = '#3f4650';
+      ctx.fillRect(-44 * s, 4 * s, 88 * s, 5 * s);
+      ctx.fillStyle = '#6e7480';
+      for (let i = 0; i < 11; i++) ctx.fillRect((-44 + i * 8) * s, 4 * s, 3.4 * s, 5 * s);
+
+      // Timber frame: corner posts, sill beam, gable tie beam and braces.
+      ctx.fillStyle = beam;
+      ctx.fillRect(-44 * s, -44 * s, 4 * s, 52 * s);
+      ctx.fillRect(4 * s, -44 * s, 4 * s, 52 * s);
+      ctx.fillRect(40 * s, -44 * s, 4 * s, 52 * s);
+      ctx.fillRect(-44 * s, -26 * s, 88 * s, 3 * s);
+      ctx.fillRect(-44 * s, -44 * s, 88 * s, 3 * s);
+      ctx.strokeStyle = beam;
+      ctx.lineWidth = 3 * s;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(-40 * s, -26 * s);
+      ctx.lineTo(-28 * s, -40 * s);
+      ctx.moveTo(40 * s, -26 * s);
+      ctx.lineTo(28 * s, -40 * s);
+      ctx.stroke();
+
+      // Ajar door with a plank leaf, brass knob and worn stone step.
+      ctx.fillStyle = inkCol;
+      ctx.fillRect(-12 * s, -25 * s, 22 * s, 33 * s);
+      ctx.fillStyle = '#2a1914';
+      ctx.fillRect(-10 * s, -23 * s, 18 * s, 31 * s);
+      ctx.fillStyle = '#6e4a30';
+      ctx.fillRect(-10 * s, -23 * s, 12 * s, 31 * s);
+      ctx.fillStyle = '#8d603b';
+      ctx.fillRect(-10 * s, -23 * s, 3 * s, 31 * s);
+      ctx.fillStyle = '#e8c486';
+      ctx.fillRect(-1.5 * s, -8 * s, 2.4 * s, 2.4 * s);
+      ctx.fillStyle = '#9b917f';
+      ctx.fillRect(-16 * s, 8 * s, 30 * s, 4 * s);
+      ctx.fillStyle = '#4a4f58';
+      ctx.fillRect(-16 * s, 11 * s, 30 * s, 2 * s);
+
+      // Mullioned windows with navy glass, a pale glint and a stone sill.
+      const drawHouseWindow = (wx: number, wy: number) => {
+        ctx.fillStyle = inkCol;
+        ctx.fillRect((wx - 1.5) * s, (wy - 1.5) * s, 20 * s, 20 * s);
+        ctx.fillStyle = beam;
+        ctx.fillRect(wx * s, wy * s, 17 * s, 17 * s);
+        ctx.fillStyle = '#1f3346';
+        ctx.fillRect((wx + 2) * s, (wy + 2) * s, 13 * s, 13 * s);
+        ctx.fillStyle = '#4a7a94';
+        ctx.beginPath();
+        ctx.moveTo((wx + 4) * s, (wy + 13) * s);
+        ctx.lineTo((wx + 12) * s, (wy + 3) * s);
+        ctx.lineTo((wx + 14) * s, (wy + 5) * s);
+        ctx.lineTo((wx + 6) * s, (wy + 15) * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e6dfcb';
+        ctx.fillRect((wx + 11) * s, (wy + 4) * s, 2 * s, 2 * s);
+        ctx.fillStyle = beam;
+        ctx.fillRect((wx + 8) * s, (wy + 2) * s, 2 * s, 13 * s);
+        ctx.fillRect((wx + 2) * s, (wy + 8) * s, 13 * s, 2 * s);
+        ctx.fillStyle = '#c4b8a0';
+        ctx.fillRect((wx - 2) * s, (wy + 17) * s, 21 * s, 3 * s);
+      };
+      drawHouseWindow(-35, -36);
+      drawHouseWindow(20, -36);
+
+      // Flower box under the left window.
+      ctx.fillStyle = '#2a1914';
+      ctx.fillRect(-36 * s, -17 * s, 21 * s, 5 * s);
+      ctx.fillStyle = '#5a3824';
+      ctx.fillRect(-35 * s, -16 * s, 19 * s, 3 * s);
+      const petals = ['#ff7d86', '#ffe4a8', '#f0762b', '#ff7d86', '#e6dfcb'];
+      for (let i = 0; i < 5; i++) {
+        const fx = (-33 + i * 4) * s;
+        ctx.fillStyle = '#28683e';
+        ctx.fillRect(fx, -19 * s, 2.6 * s, 4 * s);
+        ctx.fillStyle = petals[i];
+        ctx.fillRect(fx - 0.8 * s, -21.5 * s, 4.2 * s, 3.2 * s);
+      }
+
+      // Chimney behind the roof with a thin curl of smoke.
+      ctx.fillStyle = inkCol;
+      ctx.fillRect(28 * s, -96 * s, 14 * s, 28 * s);
+      ctx.fillStyle = '#6f6557';
+      ctx.fillRect(30 * s, -94 * s, 10 * s, 26 * s);
+      ctx.fillStyle = '#9b917f';
+      ctx.fillRect(30 * s, -94 * s, 4 * s, 24 * s);
+      ctx.fillStyle = '#4a4a52';
+      ctx.fillRect(29 * s, -96 * s, 12 * s, 4 * s);
+      ctx.strokeStyle = 'rgba(230, 223, 203, 0.5)';
+      ctx.lineWidth = 2.4 * s;
+      ctx.beginPath();
+      ctx.moveTo(34 * s, -100 * s);
+      ctx.quadraticCurveTo(39 * s, -109 * s, 32 * s, -115 * s);
+      ctx.stroke();
+
+      // Shingled gable roof: lit left plane, shaded right plane.
+      ctx.fillStyle = roofLight;
+      ctx.beginPath();
+      ctx.moveTo(-52 * s, -37 * s);
+      ctx.lineTo(0, -78 * s);
+      ctx.lineTo(0, -37 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = roofDark;
       ctx.beginPath();
       ctx.moveTo(0, -78 * s);
-      ctx.lineTo(52 * s, -40 * s);
-      ctx.lineTo(0, -40 * s);
+      ctx.lineTo(52 * s, -37 * s);
+      ctx.lineTo(0, -37 * s);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = isCoast ? 'rgba(12, 24, 32, 0.5)' : 'rgba(26, 14, 10, 0.5)';
+      ctx.lineWidth = 2.2 * s;
+      ctx.beginPath();
+      for (let row = 1; row <= 5; row++) {
+        const yL = -78 * s + row * 7.6 * s;
+        const half = row * 10.2 * s;
+        ctx.moveTo(-half, yL);
+        ctx.lineTo(0, yL);
+        ctx.moveTo(0, yL);
+        ctx.lineTo(half, yL);
+      }
+      ctx.stroke();
+      ctx.fillStyle = isCoast ? '#7cc2d6' : '#e0ad64';
+      ctx.fillRect(-27 * s, -59 * s, 8 * s, 2 * s);
+      ctx.fillRect(-40 * s, -46 * s, 9 * s, 2 * s);
+      ctx.fillRect(14 * s, -62 * s, 7 * s, 2 * s);
+      ctx.strokeStyle = isCoast ? '#8ccbd6' : '#f3cf86';
+      ctx.lineWidth = 2.4 * s;
+      ctx.beginPath();
+      ctx.moveTo(-44 * s, -39 * s);
+      ctx.lineTo(0, -76 * s);
+      ctx.stroke();
+      // Attic vent with a lit brass cross.
+      ctx.fillStyle = inkCol;
+      ctx.fillRect(-5 * s, -64 * s, 10 * s, 10 * s);
+      ctx.fillStyle = '#e8c486';
+      ctx.fillRect(-3.4 * s, -62.4 * s, 6.8 * s, 6.8 * s);
+      ctx.fillStyle = inkCol;
+      ctx.fillRect(-1 * s, -63 * s, 2 * s, 9 * s);
+      ctx.fillRect(-4 * s, -59.5 * s, 8 * s, 2 * s);
     } else if (p.kind === 'house_ruined' || p.kind === 'buried_house') {
       const desert = p.kind === 'buried_house';
       ctx.fillStyle = desert ? '#b5915b' : '#8a8579';
@@ -755,11 +1145,24 @@ export class EnvRenderer {
       ctx.closePath();
       ctx.fill();
     } else if (p.kind === 'moss_ruin') {
-      ctx.fillStyle = '#5b665d';
-      ctx.fillRect(-26 * s, -34 * s, 52 * s, 38 * s);
-      ctx.fillStyle = '#366e4c';
-      ctx.fillRect(-28 * s, -38 * s, 56 * s, 10 * s);
-      ctx.fillRect(-18 * s, -28 * s, 12 * s, 16 * s);
+      // Ink-outlined mossy stone block (reads as ruin masonry, not a flat green patch).
+      ctx.fillStyle = '#12141a';
+      ctx.fillRect(-29 * s, -41 * s, 58 * s, 45 * s);
+      ctx.fillStyle = '#9b917f';
+      ctx.fillRect(-26 * s, -34 * s, 52 * s, 36 * s);
+      ctx.fillStyle = '#6f6557';
+      ctx.fillRect(0, -34 * s, 26 * s, 36 * s);
+      ctx.fillStyle = '#7ea14f';
+      ctx.fillRect(-27 * s, -38 * s, 54 * s, 7 * s);
+      ctx.fillStyle = '#5a7a3e';
+      ctx.fillRect(-27 * s, -33 * s, 54 * s, 3 * s);
+      ctx.fillStyle = '#2a1914';
+      ctx.fillRect(-8 * s, -24 * s, 3 * s, 12 * s);
+      ctx.fillRect(10 * s, -14 * s, 3 * s, 12 * s);
+      ctx.fillRect(-22 * s, -6 * s, 10 * s, 2.5 * s);
+      ctx.fillStyle = '#d8b45a';
+      ctx.fillRect(4 * s, -24 * s, 3 * s, 3 * s);
+      ctx.fillRect(-18 * s, -18 * s, 3 * s, 3 * s);
     } else if (p.kind === 'fern_cluster') {
       // Layered low-poly fronds: dark base blades + lighter inner leaflets
       ctx.fillStyle = '#22563a';
@@ -1012,46 +1415,53 @@ export class EnvRenderer {
   }
 }
 
-function drawFacetedCrown(
+/**
+ * Reference-style clumped leaf crown: one ink silhouette, then dark, mid, light
+ * and bright blobs layered from bottom-right to top-left. Painted once into the
+ * cached tree sprite; the pixel pass adds the final chunky outline.
+ */
+function drawLeafCrown(
   g: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  dark: string,
-  mid: string,
-  light: string
+  blobs: Array<[number, number, number]>,
+  tones: { ink: string; dark: string; mid: string; light: string; bright: string }
 ): void {
-  // Lower dark polygonal mass
-  g.fillStyle = dark;
-  g.beginPath();
-  g.moveTo(cx - rx, cy + ry * 0.35);
-  g.lineTo(cx - rx * 0.65, cy - ry * 0.5);
-  g.lineTo(cx + rx * 0.65, cy - ry * 0.5);
-  g.lineTo(cx + rx, cy + ry * 0.35);
-  g.lineTo(cx + rx * 0.35, cy + ry * 0.8);
-  g.lineTo(cx - rx * 0.35, cy + ry * 0.8);
-  g.closePath();
-  g.fill();
-
-  // Mid facet plane
-  g.fillStyle = mid;
-  g.beginPath();
-  g.moveTo(cx - rx * 0.85, cy + ry * 0.1);
-  g.lineTo(cx - rx * 0.35, cy - ry * 0.95);
-  g.lineTo(cx + rx * 0.45, cy - ry * 0.8);
-  g.lineTo(cx + rx * 0.78, cy + ry * 0.15);
-  g.lineTo(cx, cy + ry * 0.45);
-  g.closePath();
-  g.fill();
-
-  // Sunlit top-left polygon highlight
-  g.fillStyle = light;
-  g.beginPath();
-  g.moveTo(cx - rx * 0.7, cy - ry * 0.1);
-  g.lineTo(cx - rx * 0.25, cy - ry * 0.95);
-  g.lineTo(cx + rx * 0.25, cy - ry * 0.5);
-  g.lineTo(cx - rx * 0.1, cy + ry * 0.08);
-  g.closePath();
-  g.fill();
+  g.fillStyle = tones.ink;
+  for (const [x, y, r] of blobs) {
+    g.beginPath();
+    g.arc(x, y, r + 2.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = tones.dark;
+  for (const [x, y, r] of blobs) {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Small ink notches between leaf clumps for interior depth.
+  g.fillStyle = tones.ink;
+  for (const [x, y, r] of blobs) {
+    g.beginPath();
+    g.arc(x + r * 0.5, y + r * 0.5, Math.max(2, r * 0.22), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = tones.mid;
+  for (const [x, y, r] of blobs) {
+    g.beginPath();
+    g.arc(x - r * 0.06, y - r * 0.08, r * 0.8, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = tones.light;
+  for (const [x, y, r] of blobs) {
+    g.beginPath();
+    g.arc(x - r * 0.14, y - r * 0.2, r * 0.52, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = tones.bright;
+  for (let i = 0; i < blobs.length; i++) {
+    const [x, y, r] = blobs[i];
+    if (i % 2 === 1) continue;
+    g.beginPath();
+    g.arc(x - r * 0.24, y - r * 0.34, Math.max(2.4, r * 0.24), 0, Math.PI * 2);
+    g.fill();
+  }
 }

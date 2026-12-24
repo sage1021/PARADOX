@@ -19,7 +19,8 @@ import {
   WORLD_SIZE,
 } from './narrative';
 import { WorldLinkTarget } from './characterVfx';
-import { ParadoxRenderer } from './renderer';
+import { ParadoxRenderer, RenderState } from './renderer';
+import { PixelPass } from './pixelPass';
 import { DUNGEON_CATALOG, getDungeonById, getDungeonBounds } from './dungeons';
 import { NPC_ROLE_LINES, REGION_CHAIN_NOTES, REGION_ROLE_LINES } from './population';
 import {
@@ -98,6 +99,7 @@ export class ParadoxEngine {
   private ctx: CanvasRenderingContext2D;
   private minimapCanvas: HTMLCanvasElement | null = null;
   private renderer = new ParadoxRenderer();
+  private pixelPass = new PixelPass();
   private onSnapshot: (snap: HudSnapshot) => void;
 
   private rafId = 0;
@@ -258,6 +260,11 @@ export class ParadoxEngine {
   /** Read-only position helper used by dev tooling. */
   public getDebugPosition(): { x: number; y: number; inDungeon: boolean } {
     return { x: Math.round(this.playerX), y: Math.round(this.playerY), inDungeon: !!this.interior.activeId };
+  }
+
+  /** Read-only pixel-grid helper used by dev tooling. */
+  public getDebugPixelInfo(): { lowWidth: number; lowHeight: number; block: number; quality: GraphicsQuality } {
+    return { lowWidth: this.pixelPass.lowWidth, lowHeight: this.pixelPass.lowHeight, block: this.pixelPass.block, quality: this.quality };
   }
 
   private initPools(): void {
@@ -1288,15 +1295,15 @@ export class ParadoxEngine {
   }
 
   private handleResize = (): void => {
-    const maxDpr = this.quality === 'low' ? 1.0 : this.quality === 'medium' ? 1.25 : 1.5;
-    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    // The world is presented through a low-res pixel buffer, so the display
+    // canvas keeps a 1:1 backing store (one display pixel per CSS pixel).
     this.width = window.innerWidth;
     this.height = window.innerHeight;
-    this.canvas.width = Math.floor(this.width * dpr);
-    this.canvas.height = Math.floor(this.height * dpr);
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
   };
 
   private handleBlur = (): void => {
@@ -3621,12 +3628,16 @@ export class ParadoxEngine {
           owned: [...this.chars[id].ownedEquipment],
         };
       }
+      // A save always resumes in the overworld. Inside a dungeon, store the
+      // entrance position instead of the interior coordinates.
+      const resumeX = this.interior.activeId ? this.interior.returnX : this.playerX;
+      const resumeY = this.interior.activeId ? this.interior.returnY : this.playerY;
       const data: SaveData = {
         version: 2,
         activeChar: this.activeChar,
         unlockedChars: Array.from(this.unlockedSet),
-        playerX: Math.round(this.playerX),
-        playerY: Math.round(this.playerY),
+        playerX: Math.round(resumeX),
+        playerY: Math.round(resumeY),
         level: this.level,
         xp: this.xp,
         shards: this.shards,
@@ -3861,7 +3872,8 @@ export class ParadoxEngine {
         : 0;
     const activeRt = this.chars[this.activeChar];
 
-    this.renderer.render(this.ctx, this.width, this.height, {
+    const frame = this.pixelPass.begin(this.width, this.height, this.quality);
+    const renderState: RenderState = {
       phase: this.phase,
       quality: this.quality,
       dayPhase: this.getDayPhase(),
@@ -3914,7 +3926,14 @@ export class ParadoxEngine {
       objectiveTarget: this.cachedObjective,
       inInterior: !!this.interior.activeId,
       dungeon: this.getActiveDungeon(),
-    });
+    };
+
+    // 1. Rasterise the world into the low-res pixel buffer.
+    // 2. Snap to the continent palette and upscale with hard pixels.
+    // 3. Redraw prompts, floating numbers and labels at full resolution.
+    this.renderer.render(frame.ctx, this.width, this.height, renderState);
+    this.pixelPass.present(this.ctx);
+    this.renderer.renderOverlay(this.ctx, this.width, this.height, renderState);
 
     if (this.minimapCanvas && this.phase === 'playing' && !this.interior.activeId) {
       this.minimapTimer -= dt;
