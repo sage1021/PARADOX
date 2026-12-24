@@ -901,7 +901,7 @@ export function buildWorld(): WorldData {
       talkedCount: 0,
       facing: 1.5,
       hiddenWhenUnlocked: 'vivian',
-      coatColor: '#284952',
+      coatColor: '#1c1d24',
       accentColor: '#6ad9cf',
     },
     {
@@ -917,7 +917,7 @@ export function buildWorld(): WorldData {
       talkedCount: 0,
       facing: 0,
       hiddenWhenUnlocked: 'yu',
-      coatColor: '#2c3036',
+      coatColor: '#1c1e23',
       accentColor: '#d8d6cf',
     },
     {

@@ -119,6 +119,29 @@ The uncommitted pixel-art changes were reviewed and simplified:
   anchor branches are gone.
 - Corrected comments that still mentioned dithering.
 
+### Character sheet look pass (sprites and portraits)
+
+Jon, Yu and Vivian draw from the new `src/game/characterModels.ts`; the old
+inline models were removed from `characterRenderer.ts`. Their HUD and dialogue
+portraits in `src/components/Portraits.tsx` were redrawn to match
+`assets/characters/character-sheet.png`. Gameplay, stats, rigs, poses, VFX and
+controls were not changed.
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` after the renderer swap | Pass, exit 0 |
+| Inventory character preview, Jon | Black leather biker jacket open over a black shirt, silver zips and buckle, silver pendant, black cargo trousers |
+| Inventory character preview, Vivian | Dark skin, black locs, gold hoops, cream puff sleeves, black vest with gold buttons, gold necklace and chain belt, black skirt with gold hem |
+| Inventory character preview, Yu | Black high-collar tunic with frog-clasp buttons, dark sash with a hanging tail, baggy black trousers, key at the waist |
+| HUD name plate and portrait for the three | Portrait icon matches the new look; name, HP and domain text unchanged |
+| World sprites, all three switched in the Still Quarter | New outfits render at 640 × 360 grid, block 2, 60 fps, no page errors |
+| World NPC `npc_vivian` at coast (2400, 3420), fresh save, Jon active | New model: dark skin, black locs, cream sleeves, gold accents; prompt `Speak to Vivian Smith` |
+| World NPC `npc_yu` at fractured (3340, 2340), fresh save, Jon active | New model: black tunic with sash; prompt `Speak to Yu Van Goh`; fps 60 |
+| Dialogue box portrait (talked to both NPCs with `F`) | New Jon and Yu portraits show in the dialogue box; no page errors |
+
+Not rechecked in this pass: side and back views, walk / attack / ability poses
+on the new models, and equipment visuals (coat, weapon, keepsake) on them.
+
 ## 3. Screenshots
 
 All in `PARADOX/qa/`. New this pass (1280 × 720):
@@ -129,6 +152,25 @@ All in `PARADOX/qa/`. New this pass (1280 × 720):
 | `pixel2d-dungeon-cavern.png` | Whispering Cavern entry with warm light and cave props |
 | `pixel2d-dungeon-temple.png` | Sun-Bleached Sanctum entry, prism device, sun symbol |
 | `pixel2d-dungeon-lab.png` | Buried Archive Annex entry with cyan laboratory lights |
+
+Character sheet look pass:
+
+| File | Content |
+| --- | --- |
+| `sheet-jon-preview.png` | Inventory character preview, Jon |
+| `sheet-vivian-preview.png` | Inventory character preview, Vivian |
+| `sheet-yu-preview.png` | Inventory character preview, Yu |
+| `sheet-jon-hud.png` | HUD name plate and portrait, Jon |
+| `sheet-vivian-hud.png` | HUD name plate and portrait, Vivian |
+| `sheet-yu-hud.png` | HUD name plate and portrait, Yu |
+| `sheet-jon-world.png` | In-world sprite, Jon |
+| `sheet-vivian-world.png` | In-world sprite, Vivian |
+| `sheet-yu-world.png` | In-world sprite, Yu |
+| `sheet-vivian-npc.png` | In-world NPC Vivian at Tideglass harbor, near the player |
+| `sheet-yu-npc.png` | In-world NPC Yu at the Split Mesa, near the player |
+| `sheet-npc-context.png` | Full-screen Split Mesa view with NPC Yu and the HUD |
+| `sheet-vivian-dialogue.png` | Dialogue box portrait during the Vivian conversation |
+| `sheet-yu-dialogue.png` | Dialogue box portrait during the Yu conversation |
 
 From the earlier pixel pass (same build):
 

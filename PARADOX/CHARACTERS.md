@@ -46,8 +46,8 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
   biker jacket with silver zips, worn open over a plain black shirt. Silver
   pendant on a chain. Black fingerless gloves. Black cargo trousers with thigh
   pockets. Black lace-up boots.
-- **In-game palette (`characters.ts`):** coat `#1f232b`, inner `#d9d2c3`, hair
-  `#1a1c20`, skin `#e6ccb5`, eyes `#2d2420`, accent `#e07a68`.
+- **In-game palette (`characters.ts`):** coat `#1f2229`, inner `#121317`, hair
+  `#171a20`, skin `#e6ccb5`, eyes `#2a201c`, accent `#e07a68`.
 - **Equipment:** Wrapped Iron Knuckles, Layered Charcoal Coat, Two-Halves Tag.
 
 ### 2. Yu Van Goh
@@ -60,8 +60,8 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
 - **Look (sheet):** Young man with short black hair. Black high-collar tunic
   with Chinese frog-clasp buttons down the chest, a dark sash belt at the waist.
   Baggy black trousers. Dark boots. Black fingerless gloves. No ornament.
-- **In-game palette:** coat `#2c3036`, inner `#e8e6df`, hair `#23262b`, skin
-  `#e5d4c3`, eyes `#565d68`, accent `#d8d6cf`.
+- **In-game palette:** coat `#1c1e23`, inner `#3a2f27`, hair `#131419`, skin
+  `#e5d4c3`, eyes `#3b414a`, accent `#d8d6cf`.
 - **Equipment:** hand band, draped garment, keepsake key.
 
 ### 3. Vivian Smith
@@ -74,10 +74,11 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
   ponytail. Gold hoop earrings and gold necklaces. Cream puff-sleeve blouse
   under a fitted black corset-style vest with gold buttons. Long black skirt
   with a gold chain belt and gold embroidery along the hem. Gold bangles.
-- **In-game palette:** coat `#284952`, inner `#e6e4dc`, hair `#4e2f2b`, skin
-  `#edd7c4`, eyes `#4cb9b5`, accent `#6ad9cf`.
-  Note: the palette values in code are from the earlier 2D drawing pass. The
-  sheet above is the visual authority for new art.
+- **In-game palette:** coat `#1c1d24`, inner `#efe4cd`, hair `#0e0f13`, skin
+  `#7a4d38`, eyes `#2b1c15`, accent `#6ad9cf`.
+  Note: the sheet above is the visual authority. Their 2D models live in
+  `src/game/characterModels.ts`; their portraits are in
+  `src/components/Portraits.tsx`.
 - **Equipment:** Glass Surveyor's Stylus, Slate-Teal Field Trench, Auroral
   Collar Brooch.
 
