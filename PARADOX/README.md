@@ -13,6 +13,7 @@ which version of it walks away.
 | --- | --- |
 | `README.md` (this file) | Overview, run steps, content, saves, structure |
 | [`PIXEL_ART.md`](PIXEL_ART.md) | The pixel pipeline, palette, grade, ink outlines, sprites and dungeon light |
+| [`CHARACTERS.md`](CHARACTERS.md) | The ten established characters, their sheet looks, roles and palettes |
 | [`CONTROLS.md`](CONTROLS.md) | Every key, mouse button and menu option |
 | [`QA.md`](QA.md) | Checks run, results, the bug found and fixed, and open gaps |
 | `../PARADOX-3D/README.md` | The 3D game build (the game direction) |
@@ -54,6 +55,11 @@ Each region has its own ground wash, weather pattern (clear, mist, haze,
 drizzle, canopy mist, sea mist), ambient tint and colour chord for the audio.
 
 ### Characters
+
+The ten established Paradox Class characters are listed with their reference
+sheet looks in [`CHARACTERS.md`](CHARACTERS.md), with the sheet image in
+`assets/characters/character-sheet.png`. Use that file as the visual authority
+for character art and names.
 
 - Three playable characters: **Jon Lee Han** (The Son of Good, ability Overlap
   Rift), **Vivian Smith** (The Auroral Witness, ability Choice-Sight), **Yu Van
@@ -199,6 +205,8 @@ PARADOX/
   package.json             name paradox-2d, scripts: dev / build / preview
   vite.config.ts           Vite + React + Tailwind + single-file build
   README.md                this file
+  CHARACTERS.md            character reference sheet roster and looks
+  assets/characters/       character-sheet.png (recreated reference sheet)
   PIXEL_ART.md             pixel pipeline and art direction
   CONTROLS.md              full controls reference
   QA.md                    checks, results, known gaps

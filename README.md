@@ -12,7 +12,8 @@ PARADOX focuses on exploration, combat, mystery, discovery, character developmen
 - `PARADOX-3D/` — the 3D game build (Three.js, TypeScript, Vite). This is the game direction. It uses a pixel-art presentation layer over a real 3D world.
   Docs: [PARADOX-3D/README.md](PARADOX-3D/README.md), [PARADOX-3D/PIXEL_ART.md](PARADOX-3D/PIXEL_ART.md), [PARADOX-3D/ART_PIPELINE.md](PARADOX-3D/ART_PIPELINE.md), [PARADOX-3D/CONTROLS.md](PARADOX-3D/CONTROLS.md), [PARADOX-3D/EVALUATION.md](PARADOX-3D/EVALUATION.md).
 - `PARADOX/` — the 2D pixel build (React 19, Canvas 2D, Vite, TypeScript). A complete playable pixel-art continent used to test rules, content and the art direction. It carries the PARADOX name and title treatment.
-  Docs: [PARADOX/README.md](PARADOX/README.md), [PARADOX/PIXEL_ART.md](PARADOX/PIXEL_ART.md), [PARADOX/CONTROLS.md](PARADOX/CONTROLS.md), [PARADOX/QA.md](PARADOX/QA.md).
+  Docs: [PARADOX/README.md](PARADOX/README.md), [PARADOX/CHARACTERS.md](PARADOX/CHARACTERS.md), [PARADOX/PIXEL_ART.md](PARADOX/PIXEL_ART.md), [PARADOX/CONTROLS.md](PARADOX/CONTROLS.md), [PARADOX/QA.md](PARADOX/QA.md).
+  Character reference sheet: [PARADOX/assets/characters/character-sheet.png](PARADOX/assets/characters/character-sheet.png).
 
 ### What the 2D pixel build contains
 
