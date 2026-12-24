@@ -63,6 +63,7 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
       { id: 'oasis', name: 'The Oasis', x: -21, z: -11, r: 6 },
       { id: 'rift', name: 'Buried Meridian Rift', x: 0, z: 17, r: 6 },
       { id: 'camp', name: 'The Camp', x: -12, z: 1, r: 6 },
+      { id: 'sun_arch', name: 'Sun-Split Arch Ruins', x: 32, z: -30, r: 7 },
     ],
     enemies: [
       { kind: 'drone', x: 14, z: 4 },
@@ -86,6 +87,8 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
     landmarks: [
       { id: 'canopy_heart', name: 'Heart Tree', x: -60, z: 18, r: 6 },
       { id: 'canopy_ruins', name: 'Moss Ruins', x: -48, z: -14, r: 5 },
+      { id: 'canopy_temple', name: 'Temple of the Emerald Canopy', x: -42, z: -23, r: 9 },
+      { id: 'crystal_basin', name: 'Crystal Basin Falls', x: -52, z: -11, r: 9 },
     ],
     enemies: [
       { kind: 'drone', x: -52, z: 8 },
@@ -104,6 +107,7 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
     landmarks: [
       { id: 'mesa_peak', name: 'Split Peak', x: 62, z: -18, r: 6 },
       { id: 'mesa_crack', name: 'The Crack', x: 50, z: 14, r: 5 },
+      { id: 'void_citadel', name: 'Void Citadel & Floating Isles', x: 64, z: -26, r: 9 },
     ],
     enemies: [
       { kind: 'hunter', x: 52, z: 6 },
@@ -122,6 +126,8 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
     landmarks: [
       { id: 'coast_tidepool', name: 'Glass Tidepool', x: 12, z: -58, r: 5 },
       { id: 'coast_wreck', name: 'Old Wreck', x: -14, z: -62, r: 5 },
+      { id: 'harbor', name: 'Tideglass Harbor & Lighthouse', x: -22, z: -6, r: 10 },
+      { id: 'sea_arch', name: 'Tideglass Sea Arch', x: 22, z: 8, r: 8 },
     ],
     enemies: [
       { kind: 'drone', x: 6, z: -54 },
@@ -138,6 +144,7 @@ export const REGION_DEFS: Record<RegionId, RegionDef> = {
     ],
     landmarks: [
       { id: 'quarter_archive', name: 'The Archive', x: 8, z: 62, r: 5 },
+      { id: 'quarter_obelisk', name: 'Still Quarter Obelisk', x: 0, z: 32, r: 9 },
     ],
     enemies: [],
     interactables: [

@@ -17,6 +17,7 @@ import { EventBus } from './events';
 import { GameState } from './state';
 import { effectiveStats } from './stats';
 import { saveGame } from './save';
+import { BenchmarkCharacter } from './gltfCharacter';
 
 export type Mode = 'menu' | 'play';
 
@@ -87,6 +88,10 @@ export class SliceGame {
 
   private playerRig: CharacterRig;
   private playerGroup: THREE.Group;
+  private playerLight: THREE.PointLight;
+  benchmarkChar: BenchmarkCharacter | null = null;
+  benchmarkActive = false;
+  private lastDt = 0.016;
   private pos = new THREE.Vector3(0, 0, -6);
   private facing = 0;
   private hp: Record<CharId, number>;
@@ -161,6 +166,9 @@ export class SliceGame {
     this.playerRig = buildCharacter('jon');
     this.playerGroup = new THREE.Group();
     this.playerGroup.add(this.playerRig.root);
+    this.playerLight = new THREE.PointLight(0xfff2d6, 2.6, 9, 1.6);
+    this.playerLight.position.set(0, 1.8, 0);
+    this.playerGroup.add(this.playerLight);
     this.playerGroup.visible = false;
     this.scene.add(this.playerGroup);
 
@@ -189,6 +197,54 @@ export class SliceGame {
     });
   }
 
+  setBenchmarkCharacter(char: BenchmarkCharacter): void {
+    this.benchmarkChar = char;
+    // Attach a simple weapon socket to the right hand bone.
+    const w = new THREE.Group();
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.7, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0xcfd8d4, metalness: 0.8, roughness: 0.25 })
+    );
+    blade.position.y = -0.35;
+    w.add(blade);
+    char.attachWeapon(w);
+
+    if (this.mode === 'play') {
+      if (this.benchmarkActive) {
+        this.playerRig.root.visible = false;
+        if (!this.playerGroup.children.includes(char.root)) {
+          this.playerGroup.add(char.root);
+        }
+        char.root.position.set(0, 0, 0);
+        char.root.rotation.set(0, 0, 0);
+      } else {
+        this.scene.add(char.root);
+        char.root.position.copy(this.playerGroup.position);
+      }
+    } else {
+      // Keep the CC0 benchmark character out of the menu scene.
+    }
+  }
+
+  enableBenchmarkPlayer(on: boolean): void {
+    this.benchmarkActive = on && this.benchmarkChar !== null;
+    if (this.mode === 'play' && this.benchmarkChar) {
+      if (this.benchmarkActive) {
+        this.playerRig.root.visible = false;
+        if (!this.playerGroup.children.includes(this.benchmarkChar.root)) {
+          this.playerGroup.add(this.benchmarkChar.root);
+        }
+        this.benchmarkChar.root.position.set(0, 0, 0);
+        this.benchmarkChar.root.rotation.set(0, 0, 0);
+      } else {
+        this.playerRig.root.visible = true;
+        if (this.playerGroup.children.includes(this.benchmarkChar.root)) {
+          this.playerGroup.remove(this.benchmarkChar.root);
+        }
+      }
+    }
+  }
+
   startGame(): void {
     this.mode = 'play';
     this.displayChars.forEach((rig) => this.scene.remove(rig.root));
@@ -197,6 +253,16 @@ export class SliceGame {
     this.playerGroup.position.copy(this.pos);
     this.playerGroup.position.y = this.terrain(this.pos.x, this.pos.z);
     this.camYaw = Math.PI * 0.15;
+    if (this.benchmarkActive && this.benchmarkChar) {
+      this.playerRig.root.visible = false;
+      if (!this.playerGroup.children.includes(this.benchmarkChar.root)) {
+        this.playerGroup.add(this.benchmarkChar.root);
+      }
+      this.benchmarkChar.root.position.set(0, 0, 0);
+      this.benchmarkChar.root.rotation.set(0, 0, 0);
+    } else if (this.playerRig.root.visible === false) {
+      this.playerRig.root.visible = true;
+    }
     this.spawnStarterEnemies();
   }
 
@@ -238,11 +304,13 @@ export class SliceGame {
 
   orbit(dx: number, dy: number): void {
     this.camYaw -= dx * 0.0032;
-    this.camPitch = Math.min(1.1, Math.max(-0.55, this.camPitch + dy * 0.0026));
+    // Sensible vertical look: a little below the horizon up to a high angle,
+    // without flipping upside down or staring into the ground.
+    this.camPitch = Math.min(1.2, Math.max(-0.7, this.camPitch + dy * 0.0026));
   }
 
   zoom(delta: number): void {
-    this.camDist = Math.min(11, Math.max(4, this.camDist + delta * 0.002));
+    this.camDist = Math.min(12, Math.max(3.5, this.camDist + delta * 0.002));
   }
 
   setCharacter(id: CharId): void {
@@ -647,9 +715,14 @@ export class SliceGame {
   /* ---------- update ---------- */
 
   update(dt: number, time: number): void {
+    this.lastDt = dt;
     if (this.mode === 'menu') {
       this.updateMenuCamera(time);
       this.animateDisplay(time);
+      if (this.benchmarkChar) {
+        this.benchmarkChar.applyPose({ moving: false, running: false, attacking: 0, dodge: 0, hit: 0, dead: false });
+        this.benchmarkChar.update(dt);
+      }
       this.updateVfx(dt);
       return;
     }
@@ -786,7 +859,13 @@ export class SliceGame {
     const inWater = Math.hypot(this.pos.x - OASIS.x, this.pos.z - OASIS.z) < OASIS.r - 0.3;
     this.pos.y = inWater ? Math.max(ground, WATER_LEVEL - 0.3) : ground;
     this.playerGroup.position.set(this.pos.x, this.pos.y, this.pos.z);
-    this.playerGroup.rotation.y = this.facing;
+    // Turn the character smoothly toward the direction of travel instead of
+    // snapping instantly, so movement feels natural and avoids sudden flips.
+    let rot = this.playerGroup.rotation.y;
+    let diff = this.facing - rot;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.playerGroup.rotation.y = rot + diff * Math.min(1, dt * 10);
   }
 
   private collide(): void {
@@ -808,14 +887,28 @@ export class SliceGame {
   }
 
   private animatePlayer(time: number): void {
+    const moving = this.keys.size > 0 && (this.keys.has('KeyW') || this.keys.has('KeyA') || this.keys.has('KeyS') || this.keys.has('KeyD'));
+    const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const stats = effectiveStats(this.active, this.state);
     const speed = Math.hypot((this.playerGroup.position.x - this.lastPos.x) / 0.016, 0);
     this.lastPos.copy(this.playerGroup.position);
+    if (this.benchmarkActive && this.benchmarkChar) {
+      this.benchmarkChar.applyPose({
+        moving,
+        running,
+        attacking: this.attackTimer / Math.max(0.01, stats.cooldown * 0.9),
+        dodge: this.dodgeTimer / 0.22,
+        hit: this.hitTimer / 0.35,
+        dead: false,
+      });
+      this.benchmarkChar.update(this.lastDt);
+      return;
+    }
     animateCharacter(this.playerRig, {
       time,
       speed: Math.min(speed, 10),
-      moving: this.keys.size > 0 && (this.keys.has('KeyW') || this.keys.has('KeyA') || this.keys.has('KeyS') || this.keys.has('KeyD')),
-      running: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      moving,
+      running,
       attacking: this.attackTimer / Math.max(0.01, stats.cooldown * 0.9),
       dodge: this.dodgeTimer / 0.22,
       hit: this.hitTimer / 0.35,
@@ -1071,6 +1164,50 @@ export class SliceGame {
       this.pos.y + 1.7 + Math.sin(this.camPitch) * targetDist,
       this.pos.z - Math.cos(this.camYaw) * targetDist * cosPitch
     );
+
+    // Camera collision: keep walls, rocks and terrain from blocking the view
+    // by pulling the camera toward the player when something is in the way.
+    const camTarget = new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z);
+    const toDesired = desired.clone().sub(camTarget);
+    let dist = toDesired.length();
+    if (dist > 0.001) {
+      const dir = toDesired.clone().divideScalar(dist);
+      let minDist = dist;
+      // Terrain along the ray.
+      for (let i = 1; i <= 10; i++) {
+        const t = i / 10;
+        const px = camTarget.x + dir.x * dist * t;
+        const pz = camTarget.z + dir.z * dist * t;
+        const py = camTarget.y + dir.y * dist * t;
+        const h = this.terrain(px, pz) + 0.5;
+        if (py < h) minDist = Math.min(minDist, dist * (t - 0.1));
+      }
+      // Obstacles (rocks, walls) along the ray.
+      for (const o of this.obstacleList) {
+        const ox = o.x - camTarget.x;
+        const oz = o.z - camTarget.z;
+        const a = dir.x * dir.x + dir.z * dir.z;
+        const b = 2 * (dir.x * ox + dir.z * oz);
+        const c = ox * ox + oz * oz - (o.r + 0.6) * (o.r + 0.6);
+        const disc = b * b - 4 * a * c;
+        if (disc >= 0 && a > 0) {
+          const sq = Math.sqrt(disc);
+          const t1 = (-b - sq) / (2 * a);
+          const t2 = (-b + sq) / (2 * a);
+          let tHit = -1;
+          if (t1 >= 0 && t1 <= 1) tHit = t1;
+          else if (t2 >= 0 && t2 <= 1) tHit = t2;
+          if (tHit >= 0) {
+            const hitDist = tHit * dist;
+            if (hitDist < minDist) minDist = Math.max(1.2, hitDist - 0.4);
+          }
+        }
+      }
+      if (minDist < dist) {
+        dist = minDist;
+        desired.copy(camTarget).addScaledVector(dir, dist);
+      }
+    }
     const ground = this.terrain(desired.x, desired.z) + 0.9;
     if (desired.y < ground) desired.y = ground;
     this.camera.position.lerp(desired, Math.min(1, dt * 6.5));
@@ -1151,6 +1288,7 @@ export class SliceGame {
   get activeChar(): CharId {
     return this.active;
   }
+  get keysDownCount(): number { return this.keys.size; }
 
   get enemyList(): Enemy[] {
     return this.enemies;

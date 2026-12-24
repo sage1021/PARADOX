@@ -15,6 +15,22 @@ npm run dev
 
 Build: `npm run build` (runs `tsc --noEmit` then Vite).
 
+## Pixel-art world (current presentation pass)
+
+The world now uses a pixel-art presentation layer. The 3D scene is drawn at low
+resolution (about 180 / 270 / 350 px high for LOW / MEDIUM / HIGH), dithered and
+snapped to a fixed 32-colour continent palette, then enlarged with exact square
+pixels. Terrain uses new 16x16 pixel tiles. The 2D HUD and menus stay sharp above
+the canvas.
+
+Five regions now hold the landmarks from the continent map: the Sun-Split Arch
+ruins, the Emerald Canopy temple and waterfall, the Split Mesa Void Citadel with
+floating isles, the Tideglass lighthouse, pier, sail boat, sea arch and wreck, and
+the Still Quarter obelisk plaza. Each has a discovery landmark; spawns, gateways,
+quests, enemies and controls did not move.
+
+See `PIXEL_ART.md` for the pipeline, palette, set-piece table, files and limits.
+
 ## What is in the build
 
 - One region: **Ash-Silt Reach** (desert). Rolling terrain with an oasis, palms,

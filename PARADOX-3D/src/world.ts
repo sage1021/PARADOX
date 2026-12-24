@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { Gateway, Landmark, RegionId, regionDef } from './regions';
+import { pixelGrass, pixelSand, pixelStone } from './textures';
 
 export type Quality = 'low' | 'medium' | 'high';
 
 export interface QualitySettings {
   label: string;
   dpr: number;
+  /** Target image height in pixel-art pixels. Lower is chunkier. */
+  pixelHeight: number;
   shadows: boolean;
   shadowMap: number;
+  terrainTextures: boolean;
   grass: number;
   rocks: number;
   bushes: number;
@@ -116,7 +120,9 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
   low: {
     label: 'LOW',
     dpr: 1,
+    pixelHeight: 180,
     shadows: false,
+    terrainTextures: false,
     shadowMap: 512,
     grass: 260,
     rocks: 24,
@@ -130,7 +136,9 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
   medium: {
     label: 'MEDIUM',
     dpr: 1.2,
+    pixelHeight: 270,
     shadows: true,
+    terrainTextures: true,
     shadowMap: 1024,
     grass: 520,
     rocks: 42,
@@ -144,7 +152,9 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
   high: {
     label: 'HIGH',
     dpr: 1.5,
+    pixelHeight: 350,
     shadows: true,
+    terrainTextures: true,
     shadowMap: 2048,
     grass: 900,
     rocks: 60,
@@ -198,13 +208,17 @@ export const ARENA_RADIUS = 30;
 
 /** Height of the sand at a world position. Flat arena in the middle, dunes outside. */
 export function terrainHeight(x: number, z: number): number {
-  const dunes = fbm(x * 0.021 + 8.3, z * 0.021 - 4.1) * 8.5;
+  const dunes = fbm(x * 0.021 + 8.3, z * 0.021 - 4.1) * 9.0;
   const ripples = noise(x * 0.11, z * 0.11) * 0.55;
   const ridges = Math.sin((x + z) * 0.045) * 1.1;
+  // Volcanic mounds and fissures give the desert an eroded, baked look.
+  const volcanic = Math.max(0, fbm(x * 0.015 + 20, z * 0.015 - 10) - 0.58) * 5.5;
+  const fissure = (1 - Math.abs(noise(x * 0.09 + 4, z * 0.09 - 7) - 0.5) * 4) * -1.2;
+  const mesa = Math.max(0, 1 - Math.abs(Math.sin(x * 0.035) * Math.cos(z * 0.035))) * 1.8;
   const oasisDip = 5.4 * Math.exp(-((x - OASIS.x) ** 2 + (z - OASIS.z) ** 2) / (2 * 10 * 10));
   const rim = Math.max(0, Math.hypot(x, z) - 74) * 0.42;
   const arenaBlend = smooth(Math.min(1, Math.max(0, (Math.hypot(x, z) - 18) / 22)));
-  const wild = dunes + ripples + ridges + rim;
+  const wild = dunes + ripples + ridges + volcanic + fissure + mesa + rim;
   return wild * arenaBlend - oasisDip + 0.6;
 }
 
@@ -269,13 +283,15 @@ function skyTexture(): THREE.CanvasTexture {
   c.height = 512;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#5c81a8');
-  grad.addColorStop(0.3, '#96a9bb');
-  grad.addColorStop(0.45, '#cbbfa6');
-  grad.addColorStop(0.5, '#f2d5a4');
-  grad.addColorStop(0.56, '#e2c296');
-  grad.addColorStop(0.76, '#b1906a');
-  grad.addColorStop(1, '#7d6244');
+  grad.addColorStop(0, '#6a92c0');
+  grad.addColorStop(0.18, '#8fa9c8');
+  grad.addColorStop(0.32, '#b8c4d0');
+  grad.addColorStop(0.44, '#d9c9a8');
+  grad.addColorStop(0.5, '#f2d8a8');
+  grad.addColorStop(0.56, '#e8c89a');
+  grad.addColorStop(0.7, '#c49a6e');
+  grad.addColorStop(0.86, '#9a7a58');
+  grad.addColorStop(1, '#6e5438');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 512);
 
@@ -559,6 +575,584 @@ function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return g;
 }
 
+/* ---------------- continent landmark set pieces ----------------
+ * These are the landmarks drawn on the continent map. They sit beside the
+ * existing play space, so travel, quests and encounters do not move.
+ */
+
+interface SetpieceCtx {
+  root: THREE.Group;
+  terrain: (x: number, z: number) => number;
+  obstacles: Obstacle[];
+  animate: Array<(t: number) => void>;
+}
+
+function setMat(
+  color: number,
+  emissive = 0x000000,
+  emissiveIntensity = 0,
+  opts: Partial<THREE.MeshStandardMaterialParameters> = {}
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    emissive,
+    emissiveIntensity,
+    roughness: 0.9,
+    metalness: 0,
+    flatShading: true,
+    ...opts,
+  });
+}
+
+function addBlock(
+  parent: THREE.Object3D,
+  mat: THREE.Material,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = ry;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function pixelWaterfallTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 32;
+  const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#4aa9bd';
+  ctx.fillRect(0, 0, 16, 32);
+  const bands = ['#8fe0dc', '#d8f8ef', '#63c2cf', '#b6f0e7', '#f4fffb', '#72cdd4', '#a6e8e2', '#59b8c8'];
+  for (let x = 0; x < 16; x++) {
+    ctx.fillStyle = bands[x % bands.length];
+    ctx.fillRect(x, 0, 1, 32);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = (i * 5 + 1) % 16;
+    const y = (i * 11 + 3) % 32;
+    ctx.fillStyle = i % 3 === 0 ? '#ffffff' : '#cdf4ee';
+    ctx.fillRect(x, y, 1, 3 + (i % 4));
+  }
+  ctx.fillStyle = '#e8fbf4';
+  for (let x = 0; x < 16; x += 2) ctx.fillRect(x, 30 + (x % 4 === 0 ? 0 : 1), 2, 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.repeat.set(1, 1.6);
+  return tex;
+}
+
+function buildAshArchSetpiece(ctx: SetpieceCtx): void {
+  const cx = 32;
+  const cz = -30;
+  const g = new THREE.Group();
+  g.position.set(cx, ctx.terrain(cx, cz) - 0.05, cz);
+  g.rotation.y = -0.35;
+  ctx.root.add(g);
+
+  const stone = setMat(0xd99a5a);
+  const dark = setMat(0x9a5f38);
+  const gold = setMat(0xf0c36a, 0x8a5a18, 0.5);
+
+  for (const side of [-1, 1]) {
+    addBlock(g, dark, 2.4, 0.5, 2.4, side * 3.0, 0.25, 0);
+    addBlock(g, stone, 1.7, 4.2, 1.7, side * 3.0, 2.6, 0);
+    addBlock(g, dark, 1.9, 0.35, 1.9, side * 3.0, 4.87, 0);
+    addBlock(g, gold, 2.1, 0.35, 2.1, side * 3.0, 5.22, 0);
+  }
+  addBlock(g, stone, 8.2, 1.0, 2.0, 0, 5.89, 0);
+  addBlock(g, gold, 2.2, 0.45, 0.16, 0, 5.89, 1.06);
+  addBlock(g, dark, 8.6, 0.25, 2.3, 0, 6.5, 0);
+  const emblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), gold);
+  emblem.position.set(0, 6.95, 0);
+  emblem.castShadow = true;
+  g.add(emblem);
+
+  addBlock(g, stone, 5.8, 0.22, 1.3, 0, 0.11, 2.25);
+  addBlock(g, dark, 4.8, 0.22, 1.1, 0, 0.11, 3.15);
+  addBlock(g, stone, 3.6, 1.4, 1.0, 5.4, 0.7, -1.1, 0.35);
+  addBlock(g, dark, 1.3, 0.7, 1.0, 6.9, 0.35, 0.2, -0.2);
+  addBlock(g, stone, 1.0, 0.5, 0.9, -5.2, 0.25, 1.2, 0.5);
+
+  ctx.obstacles.push(
+    { x: cx - 3.1, z: cz - 0.9, r: 1.3 },
+    { x: cx + 3.1, z: cz + 0.9, r: 1.3 },
+    { x: cx + 5.2, z: cz - 1.4, r: 1.2 }
+  );
+}
+
+function buildStillQuarterSetpiece(ctx: SetpieceCtx): void {
+  const cx = 0;
+  const cz = 32;
+  const y0 = ctx.terrain(cx, cz);
+  const g = new THREE.Group();
+  g.position.set(cx, y0, cz);
+  ctx.root.add(g);
+
+  const stone = setMat(0xc4c4c8);
+  const pale = setMat(0xe6e2d6);
+  const dark = setMat(0x6e707c);
+  const gold = setMat(0xf2cc78, 0x8a5c18, 0.45);
+  const teal = setMat(0x3fa7a2, 0x164a48, 0.35);
+
+  const plaza = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 9.9, 0.22, 12), stone);
+  plaza.position.y = 0.11;
+  plaza.receiveShadow = true;
+  g.add(plaza);
+  const inlay = new THREE.Mesh(new THREE.RingGeometry(6.4, 7.0, 16), gold);
+  inlay.rotation.x = -Math.PI / 2;
+  inlay.position.y = 0.235;
+  g.add(inlay);
+  const spoke = new THREE.Mesh(new THREE.RingGeometry(2.9, 3.25, 12), teal);
+  spoke.rotation.x = -Math.PI / 2;
+  spoke.position.y = 0.24;
+  g.add(spoke);
+
+  // Four-step obelisk with glowing record glyphs.
+  addBlock(g, dark, 3.8, 0.45, 3.8, 0, 0.45, 0);
+  addBlock(g, pale, 3.0, 0.5, 3.0, 0, 0.92, 0);
+  addBlock(g, stone, 2.2, 0.45, 2.2, 0, 1.4, 0);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 8.2, 4), pale);
+  shaft.position.y = 5.72;
+  shaft.rotation.y = Math.PI / 4;
+  shaft.castShadow = true;
+  g.add(shaft);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.2, 4), gold);
+  tip.position.y = 10.42;
+  tip.rotation.y = Math.PI / 4;
+  tip.castShadow = true;
+  g.add(tip);
+  for (const side of [-1, 1]) {
+    addBlock(g, teal, 0.09, 2.6, 0.36, side * 0.66, 5.6, 0);
+    addBlock(g, teal, 0.36, 2.6, 0.09, 0, 5.6, side * 0.66);
+  }
+
+  // Ring of pillars. The +z gap faces the road from the spawn.
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const px = Math.cos(a) * 8.2;
+    const pz = Math.sin(a) * 8.2;
+    if (i === 2) continue; // entrance gap
+    const broken = i === 5;
+    const h = broken ? 1.8 : 3.9;
+    addBlock(g, dark, 1.25, 0.3, 1.25, px, 0.37, pz);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, h, 6), stone);
+    col.position.set(px, 0.52 + h / 2, pz);
+    col.castShadow = true;
+    g.add(col);
+    if (broken) {
+      const fallen = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 0.85), stone);
+      fallen.position.set(px + 1.4, 0.5, pz + 0.4);
+      fallen.rotation.y = 0.7;
+      fallen.castShadow = true;
+      g.add(fallen);
+    } else {
+      addBlock(g, pale, 1.15, 0.32, 1.15, px, 0.52 + h + 0.16, pz);
+      addBlock(g, teal, 0.5, 0.65, 0.06, px, 0.52 + h + 0.65, pz + 0.42);
+    }
+    ctx.obstacles.push({ x: cx + px, z: cz + pz, r: 0.55 });
+  }
+
+  // Two record braziers at the entrance.
+  for (const side of [-1, 1]) {
+    const bx = side * 4.7;
+    const bz = 6.3;
+    addBlock(g, dark, 1.1, 0.95, 1.1, bx, 0.7, bz);
+    addBlock(g, gold, 0.95, 0.22, 0.95, bx, 1.28, bz);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 4), teal);
+    flame.position.set(bx, 1.85, bz);
+    g.add(flame);
+    const light = new THREE.PointLight(0x7fe0d0, 7, 13, 1.8);
+    light.position.set(bx, 2.1, bz);
+    g.add(light);
+    ctx.obstacles.push({ x: cx + bx, z: cz + bz, r: 0.7 });
+  }
+  ctx.obstacles.push({ x: cx, z: cz, r: 2.3 });
+}
+
+function buildCanopySetpiece(ctx: SetpieceCtx): void {
+  const { root, terrain, obstacles } = ctx;
+
+  // --- stepped temple on the rise above the pool ---
+  const tx = -42;
+  const tz = -23;
+  const temple = new THREE.Group();
+  temple.position.set(tx, terrain(tx, tz), tz);
+  root.add(temple);
+  const goldStone = setMat(0xd8b36a);
+  const templeStone = setMat(0xb9a57a);
+  const moss = setMat(0x6b8f5a);
+  const templeGold = setMat(0xf2c96c, 0x8a5c18, 0.55);
+  const shadow = setMat(0x1c2420, 0x000000, 0);
+
+  addBlock(temple, moss, 10.6, 0.5, 10.6, 0, 0.25, 0);
+  addBlock(temple, templeStone, 9.6, 1.2, 9.6, 0, 0.8, 0);
+  addBlock(temple, goldStone, 7.4, 1.2, 7.4, 0, 2.0, 0);
+  addBlock(temple, templeStone, 5.2, 1.2, 5.2, 0, 3.2, 0);
+  addBlock(temple, goldStone, 2.9, 0.8, 2.9, 0, 4.2, 0);
+  addBlock(temple, moss, 10.9, 0.22, 1.0, 0, 1.48, 4.95);
+  addBlock(temple, moss, 8.6, 0.22, 0.9, 0, 2.7, 4.05);
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 2.2, 4), templeGold);
+  roof.position.y = 5.7;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  temple.add(roof);
+  const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.38), templeGold);
+  finial.position.y = 7.15;
+  temple.add(finial);
+
+  addBlock(temple, shadow, 1.9, 2.7, 0.3, 0, 1.95, 4.86);
+  for (const side of [-1, 1]) {
+    addBlock(temple, goldStone, 0.95, 0.36, 0.95, side * 2.7, 1.58, 4.55);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 3.6, 6), goldStone);
+    col.position.set(side * 2.7, 3.56, 4.55);
+    col.castShadow = true;
+    temple.add(col);
+    addBlock(temple, templeGold, 0.9, 0.34, 0.9, side * 2.7, 5.53, 4.55);
+    addBlock(temple, templeGold, 0.86, 0.24, 0.86, side * 2.7, 1.28, -4.9);
+    addBlock(temple, templeGold, 0.86, 0.24, 0.86, side * 2.7, 2.48, -3.9);
+  }
+  // Hanging vines on the lower steps.
+  for (const [vx, vz, vh] of [[-4.7, 4.7, 1.5], [4.7, 4.4, 1.1], [-4.4, -4.8, 1.8], [4.9, -4.5, 1.3]] as const) {
+    addBlock(temple, moss, 0.45, vh, 0.18, vx, 1.1 - vh / 2, vz);
+  }
+  obstacles.push({ x: tx, z: tz, r: 3.2 }, { x: tx - 3.8, z: tz, r: 2.2 }, { x: tx + 3.8, z: tz, r: 2.2 });
+
+  // --- waterfall cliff behind the existing crystal pool ---
+  const poolX = -52;
+  const poolZ = -8;
+  const waterY = terrain(poolX, poolZ) + 0.55;
+  const cliff = new THREE.Group();
+  cliff.position.set(poolX, 0, -19.4);
+  root.add(cliff);
+  const cliffDark = setMat(0x4f6458);
+  const cliffMid = setMat(0x708b74);
+  const cliffLit = setMat(0x93a888);
+  const capMoss = setMat(0x5f9a55);
+  const columns: Array<[number, number, number, THREE.Material]> = [
+    [-5.4, 2.8, 7.0, cliffDark],
+    [-2.7, 3.0, 9.0, cliffMid],
+    [0, 3.2, 10.8, cliffDark],
+    [2.7, 3.0, 8.8, cliffMid],
+    [5.4, 2.8, 7.2, cliffLit],
+  ];
+  for (const [x, w, h, mat] of columns) {
+    const base = terrain(poolX + x, -19.4) - 0.4;
+    addBlock(cliff, mat, w, h, 3.6, x, base + h / 2, 0);
+    addBlock(cliff, capMoss, w + 0.2, 0.55, 3.8, x, base + h + 0.27, 0);
+  }
+  // Extra boulders on the cliff shoulders.
+  for (const [bx, bz, bs] of [[-6.8, 1.6, 1.5], [6.6, 1.3, 1.3], [-3.8, 2.0, 1.0], [4.2, 2.1, 1.1]] as const) {
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(bs, 0), cliffDark);
+    b.position.set(bx, terrain(poolX + bx, -19.4 + bz) + bs * 0.35, bz);
+    b.castShadow = true;
+    cliff.add(b);
+  }
+
+  const fallTex = pixelWaterfallTexture();
+  const fallMat = new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
+  const fallBottom = waterY - 0.05;
+  const fallHeight = 8.8;
+  const fall = new THREE.Mesh(new THREE.PlaneGeometry(2.7, fallHeight), fallMat);
+  fall.position.set(poolX, fallBottom + fallHeight / 2, -17.5);
+  root.add(fall);
+  ctx.animate.push((t) => {
+    fallTex.offset.y = -((t * 0.9) % 1);
+  });
+  const foam = new THREE.Mesh(new THREE.CircleGeometry(2.1, 12), new THREE.MeshBasicMaterial({ color: 0xe8fbf4, transparent: true, opacity: 0.8, depthWrite: false }));
+  foam.rotation.x = -Math.PI / 2;
+  foam.position.set(poolX, waterY + 0.04, -15.6);
+  foam.scale.set(1.2, 0.6, 1);
+  root.add(foam);
+  ctx.animate.push((t) => {
+    const s = 1 + Math.sin(t * 3.2) * 0.08;
+    foam.scale.set(1.2 * s, 0.6 * s, 1);
+  });
+  obstacles.push({ x: poolX - 5.2, z: -19.4, r: 2.3 }, { x: poolX, z: -19.4, r: 2.6 }, { x: poolX + 5.2, z: -19.4, r: 2.3 });
+}
+
+function buildMesaSetpiece(ctx: SetpieceCtx): void {
+  const root = ctx.root;
+  const cx = 64;
+  const cz = -26;
+  const y0 = ctx.terrain(cx, cz);
+  const g = new THREE.Group();
+  g.position.set(cx, y0, cz);
+  ctx.root.add(g);
+
+  const obsidian = setMat(0x2e2444);
+  const violet = setMat(0x5d3b8c);
+  const violetLit = setMat(0x8a5cc9);
+  const gold = setMat(0xf2c96c, 0x8a5c18, 0.4);
+  const portalGlow = new THREE.MeshBasicMaterial({ color: 0xb07cff });
+  const portalCore = new THREE.MeshBasicMaterial({ color: 0xf0d4ff });
+
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 8.2, 0.26, 12), obsidian);
+  platform.position.y = 0.13;
+  platform.receiveShadow = true;
+  g.add(platform);
+  const inlay = new THREE.Mesh(new THREE.RingGeometry(4.7, 5.25, 20), violetLit);
+  inlay.rotation.x = -Math.PI / 2;
+  inlay.position.y = 0.28;
+  g.add(inlay);
+  addBlock(g, obsidian, 5.8, 0.16, 1.6, 0, 0.07, 8.4);
+  addBlock(g, violet, 4.8, 0.16, 1.4, 0, 0.15, 7.4);
+
+  // The portal gate faces the camp (+z).
+  const pz = -3.9;
+  for (const side of [-1, 1]) {
+    addBlock(g, obsidian, 2.0, 0.7, 2.0, side * 3.3, 0.62, pz);
+    addBlock(g, violet, 1.25, 5.7, 1.25, side * 3.3, 3.62, pz);
+    addBlock(g, gold, 0.32, 4.6, 0.16, side * 3.3, 3.8, pz + 0.68);
+    addBlock(g, obsidian, 1.9, 0.55, 1.9, side * 3.3, 6.75, pz);
+  }
+  addBlock(g, obsidian, 8.4, 1.15, 1.6, 0, 7.6, pz);
+  addBlock(g, violetLit, 3.0, 0.3, 1.7, 0, 7.3, pz + 0.05);
+  for (const sx of [-2.2, -0.7, 0.7, 2.2]) addBlock(g, gold, 0.3, 0.4, 1.5, sx, 8.35, pz);
+
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.65, 16), portalGlow);
+  disc.position.set(0, 4.05, pz - 0.05);
+  g.add(disc);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(1.6, 12), portalCore);
+  core.position.set(0, 4.05, pz + 0.02);
+  g.add(core);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.86, 0.17, 6, 20), gold);
+  ring.position.set(0, 4.05, pz + 0.15);
+  g.add(ring);
+  const key = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), portalGlow);
+  key.position.set(0, 8.95, pz);
+  g.add(key);
+  const purpleLight = new THREE.PointLight(0xa46cff, 17, 26, 1.8);
+  purpleLight.position.set(0, 4.3, pz + 1.4);
+  g.add(purpleLight);
+  ctx.animate.push((t) => {
+    const pulse = 1 + Math.sin(t * 2.2) * 0.07;
+    core.scale.set(pulse, pulse, 1);
+    ring.rotation.z = t * 0.25;
+    key.rotation.y = t * 0.8;
+    key.position.y = 8.95 + Math.sin(t * 1.7) * 0.18;
+    purpleLight.intensity = 17 + Math.sin(t * 2.6) * 3;
+  });
+  ctx.obstacles.push(
+    { x: cx - 3.3, z: cz + pz, r: 1.3 },
+    { x: cx + 3.3, z: cz + pz, r: 1.3 },
+    { x: cx, z: cz + pz, r: 2.1 }
+  );
+
+  // Floating isles around the citadel, each with a violet crystal.
+  const isles: Array<[number, number, number, number, number]> = [
+    [-9, 10.5, -8, 2.4, 0.4],
+    [8.5, 12, -9, 2.1, 1.3],
+    [0.5, 14, -15, 2.8, 2.2],
+    [-7.5, 9, 1.5, 1.7, 3.0],
+    [9.5, 9.5, -1, 1.6, 4.1],
+    [3.5, 15.5, -22, 2.0, 5.3],
+  ];
+  for (const [dx, dy, dz, scale, phase] of isles) {
+    const isle = new THREE.Group();
+    isle.position.set(cx + dx, y0 + dy, cz + dz);
+    root.add(isle);
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(scale, 0), phase % 2 === 0 ? obsidian : violet);
+    rock.scale.set(1.3, 0.72, 1.1);
+    rock.rotation.y = phase;
+    isle.add(rock);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(scale * 0.82, scale * 0.7, 0.28, 6), violetLit);
+    cap.position.y = scale * 0.7;
+    isle.add(cap);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(scale * 0.36), portalGlow);
+    crystal.position.y = scale * 0.7 + scale * 0.55;
+    crystal.scale.y = 1.6;
+    isle.add(crystal);
+    const baseY = isle.position.y;
+    ctx.animate.push((t) => {
+      isle.position.y = baseY + Math.sin(t * 0.6 + phase) * 0.35;
+      crystal.rotation.y = t * 0.8 + phase;
+    });
+  }
+}
+
+function buildCoastSetpiece(ctx: SetpieceCtx): void {
+  const { root, terrain, obstacles } = ctx;
+  const wood = setMat(0x9a6a3e);
+  const woodDark = setMat(0x5a3a24);
+  const plank = setMat(0xc08a52);
+  const stone = setMat(0xd8d2b8);
+  const moss = setMat(0x4f9a8a);
+  const white = setMat(0xf4ecd8);
+  const red = setMat(0xc4553f);
+  const teal = setMat(0x3f8f96);
+  const glow = setMat(0xffe08a, 0xffc050, 1.7);
+
+  // --- harbor pier ---
+  const pierX = -19;
+  const deckY = 0.62;
+  for (let i = 0; i < 9; i++) {
+    const z = -1.8 + i * 1.75;
+    addBlock(root, i % 2 === 0 ? plank : wood, 3.7, 0.18, 1.55, pierX, deckY - 0.09, z);
+  }
+  for (const z of [-1.8, 3.45, 8.7, 12.2]) {
+    for (const side of [-1, 1]) {
+      const top = deckY + 0.65;
+      const bottom = -1.1;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, top - bottom, 5), woodDark);
+      post.position.set(pierX + side * 1.65, (top + bottom) / 2, z);
+      post.castShadow = true;
+      root.add(post);
+    }
+  }
+  addBlock(root, wood, 0.9, 0.8, 0.9, pierX - 1.1, deckY + 0.4, 6.9, 0.2);
+  addBlock(root, woodDark, 0.8, 0.7, 0.8, pierX + 1.05, deckY + 0.35, 2.9, -0.3);
+
+  // --- lighthouse on the rise above the pier ---
+  const lx = -25;
+  const lz = -9;
+  const lh = new THREE.Group();
+  lh.position.set(lx, terrain(lx, lz), lz);
+  root.add(lh);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.5, 1.5, 8), stone);
+  base.position.y = 0.75;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  lh.add(base);
+  const towerParts: Array<[number, number, number, THREE.Material]> = [
+    [1.9, 1.45, 3.2, white],
+    [1.52, 1.42, 1.0, red],
+    [1.42, 1.2, 3.0, white],
+    [1.23, 1.16, 0.85, red],
+    [1.16, 1.05, 1.15, white],
+  ];
+  let ty = 1.5;
+  for (const [bottomR, topR, h, mat] of towerParts) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(topR, bottomR, h, 8), mat);
+    seg.position.y = ty + h / 2;
+    seg.castShadow = true;
+    seg.receiveShadow = true;
+    lh.add(seg);
+    ty += h;
+  }
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 0.28, 8), woodDark);
+  gallery.position.y = ty + 0.14;
+  gallery.castShadow = true;
+  lh.add(gallery);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.65, 8), glow);
+  lamp.position.y = ty + 1.1;
+  lh.add(lamp);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.7, 8), teal);
+  roof.position.y = ty + 2.78;
+  roof.castShadow = true;
+  lh.add(roof);
+  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.8, 5), setMat(0xf2c96c, 0x8a5c18, 0.5));
+  finial.position.y = ty + 3.95;
+  lh.add(finial);
+  const lampLight = new THREE.PointLight(0xffd58a, 16, 28, 1.7);
+  lampLight.position.y = ty + 1.15;
+  lh.add(lampLight);
+  ctx.animate.push((t) => {
+    lampLight.intensity = 16 + Math.sin(t * 1.8) * 4;
+  });
+  obstacles.push({ x: lx, z: lz, r: 3.1 });
+
+  // --- small sail boat by the pier ---
+  const boat = new THREE.Group();
+  boat.position.set(-12.4, -0.05, 10.2);
+  boat.rotation.y = 0.22;
+  root.add(boat);
+  addBlock(boat, woodDark, 4.4, 0.85, 1.55, 0, 0.3, 0);
+  addBlock(boat, wood, 3.8, 0.18, 1.25, 0, 0.8, 0);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.8, 4), woodDark);
+  bow.rotation.z = -Math.PI / 2;
+  bow.rotation.y = Math.PI / 4;
+  bow.position.set(3.0, 0.36, 0);
+  boat.add(bow);
+  addBlock(boat, woodDark, 0.9, 0.7, 1.1, -2.55, 0.42, 0);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.6, 5), woodDark);
+  mast.position.set(0.2, 3.0, 0);
+  boat.add(mast);
+  addBlock(boat, woodDark, 2.6, 0.1, 0.1, 0.2, 4.15, 0);
+  addBlock(boat, white, 2.2, 2.3, 0.07, 0.2, 2.95, 0);
+  addBlock(boat, red, 2.2, 0.3, 0.09, 0.2, 3.55, 0);
+  ctx.animate.push((t) => {
+    boat.position.y = -0.05 + Math.sin(t * 0.9) * 0.08;
+    boat.rotation.z = Math.sin(t * 0.7) * 0.03;
+  });
+
+  // --- sea arch standing in the shallows ---
+  const arch = new THREE.Group();
+  arch.position.set(22, 0, 8);
+  root.add(arch);
+  for (const side of [-1, 1]) {
+    addBlock(arch, stone, 1.5, 1.0, 1.5, side * 2.9, -0.4, 0);
+    addBlock(arch, moss, 1.4, 0.45, 1.4, side * 2.9, 0.35, 0);
+    addBlock(arch, stone, 1.25, 4.4, 1.25, side * 2.9, 2.75, 0);
+    addBlock(arch, moss, 1.45, 0.36, 1.45, side * 2.9, 4.95, 0);
+  }
+  const arcMat = setMat(0xcfd2be, 0x000000, 0, { side: THREE.DoubleSide });
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.62, 6, 16, Math.PI), arcMat);
+  arc.position.set(0, 5.1, 0);
+  arc.castShadow = true;
+  arch.add(arc);
+  addBlock(arch, setMat(0xf2c96c, 0x8a5c18, 0.4), 0.7, 0.6, 0.5, 0, 8.15, 0);
+  addBlock(arch, stone, 1.6, 0.6, 1.4, -4.6, -0.2, 1.0, 0.6);
+  addBlock(arch, stone, 1.2, 0.5, 1.2, 4.4, -0.25, 1.4, -0.4);
+  obstacles.push({ x: 19.1, z: 8, r: 1.0 }, { x: 24.9, z: 8, r: 1.0 });
+
+  // --- old wreck on the high sand near the spawn ---
+  const wx = -14;
+  const wz = -63;
+  const wreck = new THREE.Group();
+  wreck.position.set(wx, terrain(wx, wz), wz);
+  wreck.rotation.y = 0.5;
+  root.add(wreck);
+  const hull = addBlock(wreck, woodDark, 5.2, 1.0, 1.9, 0, 0.65, 0);
+  hull.rotation.z = 0.28;
+  addBlock(wreck, wood, 4.0, 0.2, 1.35, -0.3, 1.14, 0, 0).rotation.z = 0.28;
+  for (const x of [-1.6, -0.4, 0.9, 2.0]) {
+    addBlock(wreck, wood, 0.22, 1.35, 2.0, x, 0.95, 0).rotation.z = 0.28;
+  }
+  const brokenMast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 4.4, 5), woodDark);
+  brokenMast.position.set(-0.8, 2.3, 0);
+  brokenMast.rotation.z = 0.95;
+  brokenMast.castShadow = true;
+  wreck.add(brokenMast);
+  const rag = addBlock(wreck, setMat(0xd8ccb0), 1.9, 1.25, 0.07, -2.5, 2.25, 0.15);
+  rag.rotation.z = 0.45;
+  obstacles.push({ x: wx, z: wz, r: 2.2 });
+}
+
+/** Scatter helpers keep rocks, trees and grass out of the landmark footprints. */
+function inSetpieceFootprint(regionId: RegionId, x: number, z: number): boolean {
+  if (regionId === 'emerald_canopy') {
+    return Math.hypot(x + 42, z + 23) < 9.5 || Math.hypot(x + 52, z + 19.4) < 7 || Math.hypot(x + 52, z + 8) < 9.5;
+  }
+  if (regionId === 'split_mesa') return Math.hypot(x - 64, z + 26) < 10;
+  if (regionId === 'tideglass_coast') {
+    return (
+      (x > -22.5 && x < -15.5 && z > -4 && z < 14.8) ||
+      Math.hypot(x + 25, z + 9) < 7 ||
+      Math.hypot(x - 22, z - 8) < 7 ||
+      Math.hypot(x + 14, z + 63) < 7 ||
+      Math.hypot(x + 12.4, z - 10.2) < 6
+    );
+  }
+  if (regionId === 'still_quarter') return Math.hypot(x, z - 32) < 10.8;
+  return false;
+}
+
 function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): World {
   const scene = target ?? new THREE.Scene();
   const root = new THREE.Group();
@@ -580,6 +1174,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 190;
   sun.shadow.bias = -0.0006;
+  sun.shadow.radius = 2;
   root.add(sun);
   root.add(sun.target);
 
@@ -591,6 +1186,10 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
   const fill = new THREE.DirectionalLight(0xa9c8ff, 0.95);
   fill.position.set(-34, 24, 42);
   root.add(fill);
+  // Warm rim light lifts character silhouettes against the dusty ground.
+  const rim = new THREE.DirectionalLight(0xffd8a8, 0.45);
+  rim.position.set(24, 18, -40);
+  root.add(rim);
 
   root.add(sunSprite());
 
@@ -614,6 +1213,10 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
     const m = noise(x * 0.06 + 11, z * 0.06 - 3);
     c.copy(sandDark).lerp(sand, Math.min(1, 0.35 + m * 0.9));
     c.lerp(sandLight, Math.max(0, (h - 1.4) / 9) * 0.7);
+    const volcanicPatch = Math.max(0, fbm(x * 0.015 + 20, z * 0.015 - 10) - 0.58);
+    c.lerp(new THREE.Color(0x3a342c), volcanicPatch * 0.7);
+    const fissurePatch = Math.max(0, 1 - Math.abs(noise(x * 0.09 + 4, z * 0.09 - 7) - 0.5) * 4);
+    c.lerp(new THREE.Color(0x2a2420), fissurePatch * 0.35);
     const oasis = Math.exp(-((x - OASIS.x) ** 2 + (z - OASIS.z) ** 2) / (2 * 12 * 12));
     c.lerp(grassTint, oasis * 0.2);
     colors[i * 3] = c.r;
@@ -622,7 +1225,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0 });
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0, map: quality.terrainTextures ? pixelSand(18, 18) : null });
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
   terrain.receiveShadow = true;
   root.add(terrain);
@@ -719,7 +1322,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
 
   // --- rocks ---
   const rockGeo = makeRockGeometry();
-  const rockMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: false });
+  const rockMat = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true, map: quality.terrainTextures ? pixelStone(4, 4) : null });
   const rockCount = quality.rocks * 3;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   rocks.castShadow = false;
@@ -737,6 +1340,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r + 2) continue;
+    if (Math.hypot(x - 32, z + 30) < 8) continue;
     const big = placed < quality.rocks;
     const s = big ? 0.75 + rng() * 1.6 : 0.28 + rng() * 0.55;
     const h = terrainHeight(x, z);
@@ -801,7 +1405,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
   root.add(grass);
 
   // --- ruins ---
-  const ruinMat = new THREE.MeshStandardMaterial({ color: 0x8d7f66, roughness: 1 });
+  const ruinMat = new THREE.MeshStandardMaterial({ color: 0x8d7f66, roughness: 0.92, map: quality.terrainTextures ? pixelStone(3, 3) : null });
   const ruinSpots: Array<[number, number, number]> = [
     [15, -18, 3.6],
     [18.4, -14.2, 2.1],
@@ -823,6 +1427,117 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
   lintel.rotation.y = -0.42;
   lintel.castShadow = true;
   root.add(lintel);
+
+  // --- volcanic spires ---
+  const spireMat = new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 0.95, flatShading: true });
+  for (let i = 0; i < 8; i++) {
+    const a = hash(i, 1) * Math.PI * 2;
+    const r = 26 + hash(i, 2) * 52;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r + 4) continue;
+    const h = 1.6 + hash(i, 3) * 3.4;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.7, h, 5), spireMat);
+    spire.position.set(x, terrainHeight(x, z) + h / 2, z);
+    spire.rotation.y = hash(i, 4) * Math.PI;
+    spire.castShadow = true;
+    spire.receiveShadow = true;
+    root.add(spire);
+  }
+
+  // --- dry scrub bushes ---
+  const bushGeo = new THREE.DodecahedronGeometry(0.55, 0);
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x7a6a4a, roughness: 1, flatShading: true });
+  const bushCount = quality.bushes;
+  const bushes = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
+  bushes.castShadow = true;
+  bushes.receiveShadow = true;
+  const brng = makeRng(777);
+  let bplaced = 0;
+  for (let i = 0; i < bushCount; i++) {
+    const a = brng() * Math.PI * 2;
+    const r = 12 + brng() * 62;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r + 2) continue;
+    const s = 0.4 + brng() * 0.9;
+    dummy.position.set(x, terrainHeight(x, z) + s * 0.3, z);
+    dummy.rotation.set(0, brng() * Math.PI * 2, 0);
+    dummy.scale.set(s, s * (0.7 + brng() * 0.5), s);
+    dummy.updateMatrix();
+    bushes.setMatrixAt(bplaced, dummy.matrix);
+    bplaced++;
+  }
+  bushes.count = bplaced;
+  bushes.instanceMatrix.needsUpdate = true;
+  root.add(bushes);
+
+  // --- more ruins: broken walls ---
+  const wallMat = ruinMat;
+  const wallSpots: Array<[number, number, number, number]> = [
+    [22, -22, 6, -0.3],
+    [-18, 28, 4.5, 0.6],
+    [38, 12, 5, 0.1],
+  ];
+  wallSpots.forEach(([x, z, w, rot]) => {
+    const h = terrainHeight(x, z);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 1.6, 0.5), wallMat);
+    wall.position.set(x, h + 0.8, z);
+    wall.rotation.y = rot;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    root.add(wall);
+    obstacles.push({ x, z, r: w * 0.5 });
+  });
+
+  // --- sand paths ---
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0xc9a876, roughness: 1, map: quality.terrainTextures ? pixelSand(6, 6) : null });
+  const makePath = (pts: Array<[number, number]>, width: number) => {
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    const left: number[][] = [];
+    const right: number[][] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, z] = pts[i];
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = next[0] - prev[0];
+      const dz = next[1] - prev[1];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len;
+      const nz = dx / len;
+      const lx = x + nx * (width / 2);
+      const lz = z + nz * (width / 2);
+      const rx = x - nx * (width / 2);
+      const rz = z - nz * (width / 2);
+      left.push([lx, terrainHeight(lx, lz) + 0.08, lz]);
+      right.push([rx, terrainHeight(rx, rz) + 0.08, rz]);
+    }
+    for (let i = 0; i < left.length; i++) {
+      vertices.push(...left[i], ...right[i]);
+    }
+    for (let i = 0; i < left.length - 1; i++) {
+      const a = i * 2;
+      const b = i * 2 + 1;
+      const c = (i + 1) * 2;
+      const d = (i + 1) * 2 + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, pathMat);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    return mesh;
+  };
+  makePath([[0, -6], [0, 17]], 1.6);
+  makePath([[0, 1], [-12, 1]], 1.4);
+
+  // --- Sun-Split Arch ruins (map landmark) ---
+  const setpieceAnimate: Array<(t: number) => void> = [];
+  buildAshArchSetpiece({ root, terrain: terrainHeight, obstacles, animate: setpieceAnimate });
 
   // --- anomaly rift ---
   const rift = new THREE.Group();
@@ -867,6 +1582,28 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
   const riftLight = new THREE.PointLight(0xf0c473, 6, 16, 1.6);
   riftLight.position.set(RIFT.x, terrainHeight(RIFT.x, RIFT.z) + 1.4, RIFT.z);
   root.add(riftLight);
+
+  // --- cacti for desert flavour ---
+  const cactusMat = new THREE.MeshStandardMaterial({ color: 0x6b8a4a, roughness: 0.9, flatShading: true });
+  const cactusSpots: Array<[number, number]> = [
+    [34, -12], [-28, 24], [52, 38], [-46, -30], [12, -44],
+  ];
+  cactusSpots.forEach(([x, z], i) => {
+    const h = terrainHeight(x, z);
+    const cactus = new THREE.Group();
+    cactus.position.set(x, h, z);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.6 + (i % 3) * 0.3, 6), cactusMat);
+    stem.position.y = 0.8 + (i % 3) * 0.15;
+    stem.castShadow = true;
+    cactus.add(stem);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 5), cactusMat);
+    arm.position.set(0.32, 1.0, 0);
+    arm.rotation.z = -0.6;
+    arm.castShadow = true;
+    cactus.add(arm);
+    root.add(cactus);
+    obstacles.push({ x, z, r: 0.35 });
+  });
 
   // --- cliff ring for depth ---
   const cliffMat = new THREE.MeshStandardMaterial({ color: 0x9a855f, roughness: 1, flatShading: true });
@@ -927,6 +1664,8 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
       }
       grass.visible = q.grass > 0;
       rocks.count = Math.min(rocks.instanceMatrix.count, q.rocks * 3);
+      terrainMat.map = q.terrainTextures ? pixelSand(18, 18) : null;
+      terrainMat.needsUpdate = true;
       palms.forEach((p) => {
         p.proxy.visible = false;
         if (!q.palmDetail) {
@@ -936,6 +1675,7 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
       });
     },
     update(t: number, camera: THREE.Camera) {
+      setpieceAnimate.forEach((fn) => fn(t));
       riftRune.rotation.z = t * 0.22;
       rift.children.forEach((child) => {
         if (child.name === 'riftShard') {
@@ -966,6 +1706,10 @@ function buildAshSiltReach(quality: QualitySettings, target?: THREE.Scene): Worl
       riftLight.intensity = (5 + Math.sin(t * 2.4) * 1.4) * look.riftBoost;
       waterUniforms.uTime.value = t;
       water.position.y = waterLevel + Math.sin(t * 0.9) * 0.015;
+      if (terrainMat.map) {
+        terrainMat.map.offset.x += dt * 0.006;
+        terrainMat.map.offset.y += dt * 0.004;
+      }
       palms.forEach((p) => {
         const d = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
         const wantDetail = d < 46;
@@ -1089,7 +1833,24 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
   const ambient = new THREE.AmbientLight(P.ambientColor, P.ambientIntensity);
   root.add(ambient);
 
+  // Cool fill from behind the camera keeps characters readable on any ground.
+  const fill = new THREE.DirectionalLight(0xa9c8ff, regionId.startsWith('interior_') || regionId.includes('dungeon') ? 1.1 : 0.85);
+  fill.position.set(-30, 24, 40);
+  root.add(fill);
+
+  sun.shadow.bias = -0.0005;
+  sun.shadow.radius = 2;
+
   const terrainFn = (x: number, z: number) => P.terrain(x, z);
+  // The harbor pier is a walkable deck: stand on it even where the sand dips
+  // below the sea. The terrain mesh stays unchanged under the planks.
+  const walkTerrainFn = (x: number, z: number) => {
+    const h = terrainFn(x, z);
+    if (regionId === 'tideglass_coast' && x > -20.95 && x < -17.05 && z > -2.8 && z < 13.0) {
+      return Math.max(h, 0.60);
+    }
+    return h;
+  };
 
   // terrain mesh
   const isInteriorLike = regionId.startsWith('interior_') || regionId === 'dungeon_archive_vault';
@@ -1129,7 +1890,16 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
+  const terrainTex = regionId === 'emerald_canopy'
+    ? pixelGrass(16, 16)
+    : regionId === 'tideglass_coast'
+    ? pixelSand(14, 14)
+    : regionId.startsWith('interior_') || regionId.includes('dungeon')
+    ? pixelStone(8, 8)
+    : regionId === 'still_quarter'
+    ? pixelStone(10, 10)
+    : pixelSand(12, 12);
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, map: quality.terrainTextures ? terrainTex : null });
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
   terrain.receiveShadow = true;
   root.add(terrain);
@@ -1158,7 +1928,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
 
   // rocks
   const rockGeo = makeRockGeometry();
-  const rockMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, map: quality.terrainTextures ? pixelStone(2, 2) : null });
   const rockCount = quality.rocks * 2;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   const rng = makeRng(2000 + regionId.length);
@@ -1172,6 +1942,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     const r = 8 + rng() * (size * 0.35);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    if (inSetpieceFootprint(regionId, x, z)) continue;
     const s = 0.4 + rng() * 1.4;
     const h = terrainFn(x, z);
     dummy.position.set(x, h + s * 0.18, z);
@@ -1236,6 +2007,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       const r = 12 + rng() * 48;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
+      if (inSetpieceFootprint(regionId, x, z)) continue;
       makeTree(x, z, 0.85 + rng() * 0.5);
       obstacles.push({ x, z, r: 0.6 });
     }
@@ -1301,6 +2073,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     for (let i = 0; i < 12; i++) {
       const x = (rng() - 0.5) * 80;
       const z = (rng() - 0.5) * 80;
+      if (inSetpieceFootprint(regionId, x, z)) continue;
       const h = terrainFn(x, z);
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 2 + rng() * 2, 6), woodMat);
       log.rotation.z = Math.PI / 2;
@@ -1313,6 +2086,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     for (let i = 0; i < 26; i++) {
       const x = (rng() - 0.5) * 90;
       const z = (rng() - 0.5) * 90;
+      if (inSetpieceFootprint(regionId, x, z)) continue;
       const h = terrainFn(x, z);
       const shard = new THREE.Mesh(new THREE.ConeGeometry(0.25 + rng() * 0.3, 0.35 + rng() * 0.4, 4), glassMat);
       shard.position.set(x, h + 0.12, z);
@@ -1334,6 +2108,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     for (let i = 0; i < 14; i++) {
       const x = (rng() - 0.5) * 60;
       const z = (rng() - 0.5) * 60;
+      if (inSetpieceFootprint(regionId, x, z)) continue;
       const h = terrainFn(x, z);
       const pillar = new THREE.Group();
       pillar.position.set(x, h, z);
@@ -1405,6 +2180,10 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     const chest = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.6), chestMat);
     chest.position.set(0, 0.25, 10);
     root.add(chest);
+    // Warm torch light so the player stays readable in the dark archive.
+    const torch = new THREE.PointLight(0xffc473, 14, 26, 1.4);
+    torch.position.set(0, 2.6, 0);
+    root.add(torch);
   }
 
   // cullable decor: hidden when far from the player camera position
@@ -1511,6 +2290,7 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
       gGuard++;
       const x = (rng() - 0.5) * size * 0.85;
       const z = (rng() - 0.5) * size * 0.85;
+      if (inSetpieceFootprint(regionId, x, z)) continue;
       const h = terrainFn(x, z);
       if (isCoast && h < -0.1) continue; // keep grass out of the water
       dummyVeg.position.set(x, h, z);
@@ -1569,6 +2349,14 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     }
   }
 
+  // --- continent landmarks from the map ---
+  const setpieceAnimate: Array<(t: number) => void> = [];
+  const setpieceCtx: SetpieceCtx = { root, terrain: terrainFn, obstacles, animate: setpieceAnimate };
+  if (regionId === 'emerald_canopy') buildCanopySetpiece(setpieceCtx);
+  if (regionId === 'split_mesa') buildMesaSetpiece(setpieceCtx);
+  if (regionId === 'tideglass_coast') buildCoastSetpiece(setpieceCtx);
+  if (regionId === 'still_quarter') buildStillQuarterSetpiece(setpieceCtx);
+
   // water mesh (handle null)
   if (!water) {
     water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1595,11 +2383,21 @@ function buildGenericRegion(regionId: RegionId, quality: QualitySettings, target
     gateways: rd.gateways,
     landmarks: rd.landmarks,
     interactables: (rd as any).interactables ?? [],
-    terrainHeight(x: number, z: number) { return terrainFn(x, z); },
+    terrainHeight(x: number, z: number) { return walkTerrainFn(x, z); },
     get phase() { return 'day' as DayPhase; },
     setPhase(_p: DayPhase) {},
-    applyQuality(_q: QualitySettings) {},
+    applyQuality(q: QualitySettings) {
+      scene.fog = new THREE.Fog(P.fog, q.fogNear, q.fogFar);
+      sun.castShadow = q.shadows;
+      sun.shadow.mapSize.set(q.shadowMap, q.shadowMap);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      grass.visible = q.grass > 0;
+      rocks.count = Math.min(rocks.instanceMatrix.count, q.rocks * 2);
+      terrainMat.map = q.terrainTextures ? terrainTex : null;
+      terrainMat.needsUpdate = true;
+    },
     update(_t: number, _camera: THREE.Camera) {
+    setpieceAnimate.forEach((fn) => fn(_t));
     if (genericWater) genericWater.uniforms.uTime.value = _t;
     // perf culling: hide decor farther than 55 units from the camera
     const cp = _camera && 'position' in _camera ? (_camera as THREE.Camera).position : null;

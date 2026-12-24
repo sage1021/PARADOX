@@ -271,3 +271,134 @@ export function repeat(t: THREE.CanvasTexture, rx: number, ry: number): THREE.Ca
   t.repeat.set(rx, ry);
   return t;
 }
+
+/* ---------------- pixel-art textures ----------------
+ * Small 16x16 tiles with hard colour steps and nearest-neighbour filtering.
+ * The renderer also quantises the final image; these tiles keep the ground
+ * itself built from visible pixel clusters instead of smooth noise.
+ */
+
+function makePixelTex(key: string, paint: (ctx: CanvasRenderingContext2D, size: number) => void): THREE.CanvasTexture {
+  if (cache.has(key)) return cache.get(key)!;
+  const size = 16;
+  const c = canvas(size);
+  const ctx = ctx2d(c);
+  ctx.imageSmoothingEnabled = false;
+  paint(ctx, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 1;
+  cache.set(key, tex);
+  return tex;
+}
+
+function pixelRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function repeatClone(tex: THREE.CanvasTexture, rx: number, ry: number): THREE.CanvasTexture {
+  const t = tex.clone();
+  t.repeat.set(rx, ry);
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Warm sand: light ripples broken into hard pixel steps. */
+export function pixelSand(rx = 1, ry = 1): THREE.CanvasTexture {
+  const tex = makePixelTex('pixelSand', (ctx, size) => {
+    ctx.fillStyle = '#eadcc0';
+    ctx.fillRect(0, 0, size, size);
+    const rng = pixelRng(101);
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = rng() > 0.45 ? 'rgba(176,148,110,0.65)' : 'rgba(255,246,224,0.8)';
+      ctx.fillRect(Math.floor(rng() * size), Math.floor(rng() * size), rng() > 0.7 ? 2 : 1, 1);
+    }
+    // Four short wind ripples: a shadow line with a lit line below it.
+    for (let i = 0; i < 4; i++) {
+      const x = 1 + Math.floor(rng() * 6);
+      const y = 2 + i * 4;
+      const len = 4 + Math.floor(rng() * 4);
+      ctx.fillStyle = 'rgba(166,136,98,0.55)';
+      ctx.fillRect(x, y, len, 1);
+      ctx.fillStyle = 'rgba(255,247,228,0.75)';
+      ctx.fillRect(x + 1, y + 1, len, 1);
+    }
+  });
+  return repeatClone(tex, rx, ry);
+}
+
+/** Grass and moss: chunky leaf clusters and a few bright flower pixels. */
+export function pixelGrass(rx = 1, ry = 1): THREE.CanvasTexture {
+  const tex = makePixelTex('pixelGrass', (ctx, size) => {
+    ctx.fillStyle = '#dfeccd';
+    ctx.fillRect(0, 0, size, size);
+    const rng = pixelRng(202);
+    for (let i = 0; i < 22; i++) {
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(150,190,128,0.7)' : 'rgba(244,250,224,0.75)';
+      const x = Math.floor(rng() * (size - 1));
+      const y = Math.floor(rng() * (size - 1));
+      ctx.fillRect(x, y, 2, 1);
+      ctx.fillRect(x + 1, y + 1, 1, 1);
+    }
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = 'rgba(110,150,98,0.7)';
+      ctx.fillRect(Math.floor(rng() * size), Math.floor(rng() * size), 1, 2);
+    }
+    ctx.fillStyle = 'rgba(250,236,170,0.85)';
+    ctx.fillRect(4, 5, 1, 1);
+    ctx.fillRect(11, 12, 1, 1);
+  });
+  return repeatClone(tex, rx, ry);
+}
+
+/** Stone paving and rock: blocky courses with mortar pixels. */
+export function pixelStone(rx = 1, ry = 1): THREE.CanvasTexture {
+  const tex = makePixelTex('pixelStone', (ctx, size) => {
+    ctx.fillStyle = '#e2dbc9';
+    ctx.fillRect(0, 0, size, size);
+    const rng = pixelRng(303);
+    for (let i = 0; i < 14; i++) {
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(196,188,172,0.75)' : 'rgba(255,250,236,0.7)';
+      ctx.fillRect(Math.floor(rng() * (size - 2)), Math.floor(rng() * size), 2 + Math.floor(rng() * 2), 1);
+    }
+    ctx.fillStyle = 'rgba(132,126,114,0.65)';
+    for (const y of [0, 5, 10, 15]) ctx.fillRect(0, y, size, 1);
+    for (const y of [0, 5, 10, 15]) {
+      const off = (y / 5) % 2 === 0 ? 3 : 9;
+      ctx.fillRect(off, y, 1, 1);
+      ctx.fillRect(off, y + 5, 1, 1);
+    }
+  });
+  return repeatClone(tex, rx, ry);
+}
+
+/** Timber: long board grain that still reads at low resolution. */
+export function pixelWood(rx = 1, ry = 1): THREE.CanvasTexture {
+  const tex = makePixelTex('pixelWood', (ctx, size) => {
+    ctx.fillStyle = '#dcb888';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = 'rgba(148,104,64,0.7)';
+    for (const y of [2, 6, 9, 13]) {
+      ctx.fillRect(0, y, size, 1);
+      ctx.clearRect(0, y, 1, 1);
+    }
+    ctx.fillStyle = 'rgba(255,228,184,0.6)';
+    for (const y of [1, 5, 8, 12]) ctx.fillRect(1, y, size - 2, 1);
+    ctx.fillStyle = 'rgba(96,66,40,0.8)';
+    ctx.fillRect(5, 5, 2, 2);
+    ctx.fillRect(11, 12, 2, 2);
+  });
+  return repeatClone(tex, rx, ry);
+}

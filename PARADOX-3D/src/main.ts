@@ -1,6 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { applyEnvironment, buildRegion, createEnvironment, QUALITY_SETTINGS, Quality } from './world';
+import { PixelArtRenderer } from './pixel';
 import { CHAR_STATS, SliceGame } from './game';
 import type { CharId } from './models';
 import { loadBenchmarkCharacter } from './gltfCharacter';
@@ -38,6 +39,7 @@ const qualityLabel = document.getElementById('quality-label') as HTMLElement;
 
 let quality: Quality = 'medium';
 let renderer: THREE.WebGLRenderer;
+let pixelRenderer: PixelArtRenderer;
 let scene: THREE.Scene;
 let camera: THREE.PerspectiveCamera;
 let world: ReturnType<typeof buildRegion>;
@@ -78,27 +80,32 @@ function addFloater(worldPos: THREE.Vector3, text: string, kind: 'normal' | 'hea
 function applyQuality(q: Quality): void {
   quality = q;
   const settings = QUALITY_SETTINGS[q];
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
   renderer.shadowMap.enabled = settings.shadows;
   world.applyQuality(settings);
   game.setQuality(settings);
+  pixelRenderer.setPixelHeight(settings.pixelHeight);
+  pixelRenderer.resize(window.innerWidth, window.innerHeight);
+  camera.aspect = pixelRenderer.aspect;
+  camera.updateProjectionMatrix();
   qualityLabel.textContent = 'GRAPHICS: ' + settings.label;
   refreshMenuRows();
 }
 
 function initScene(): void {
   const settings = QUALITY_SETTINGS[quality];
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.dpr));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Tone mapping and the palette live in the pixel pass, so the scene render
+  // target holds linear colour and both passes are counted in renderer.info.
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.info.autoReset = false;
+  pixelRenderer = new PixelArtRenderer(renderer, settings.pixelHeight);
+  pixelRenderer.resize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = settings.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera = new THREE.PerspectiveCamera(55, pixelRenderer.aspect, 0.1, 400);
   camera.position.set(-10, 8, 8);
 
   world = buildRegion((gameState.currentRegion as any) || 'ash_silt_reach', settings, scene);
@@ -446,7 +453,7 @@ function frame(): void {
   const t0 = performance.now();
   game.update(dt, elapsed);
   const t1 = performance.now();
-  renderer.render(scene, camera);
+  pixelRenderer.render(scene, camera);
   const t2 = performance.now();
   updateMs = updateMs * 0.9 + (t1 - t0) * 0.1;
   renderMs = renderMs * 0.9 + (t2 - t1) * 0.1;
@@ -585,9 +592,9 @@ canvas.addEventListener(
 );
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  pixelRenderer.resize(window.innerWidth, window.innerHeight);
+  camera.aspect = pixelRenderer.aspect;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
 /* ---------- boot ---------- */
@@ -625,6 +632,14 @@ const debugApi = {
   get quality() {
     return quality;
   },
+  pixel: () => ({
+    width: pixelRenderer.lowWidth,
+    height: pixelRenderer.lowHeight,
+    pixelSize: pixelRenderer.pixelSize,
+    outputWidth: pixelRenderer.outputWidth,
+    outputHeight: pixelRenderer.outputHeight,
+    palette: 'continent-32',
+  }),
   setQuality: (q: Quality) => applyQuality(q),
   setSensitivity: (n: number) => { mouseSensitivity = Math.max(0.1, Math.min(5, n)); },
   getSensitivity: () => mouseSensitivity,

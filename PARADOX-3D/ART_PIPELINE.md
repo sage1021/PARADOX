@@ -9,9 +9,9 @@ Date: 11 December 2026. Build: `PARADOX-3D/`.
   runtime format.
 - Source (authored): Blender `.blend`, or any DCC export that can round-trip to
   GLTF. Keep source files outside the runtime bundle.
-- Current build: no model files. All meshes are built from primitives in code
-  (`src/models.ts`, `src/world.ts`). This is a known limitation, reported per
-  Prompt 12 Part 1.
+- Current build: one GLTF benchmark character (`char_hero_benchmark_lod0.glb`,
+  see section 11). All other meshes are still built from primitives in code
+  (`src/models.ts`, `src/world.ts`).
 
 ## 2. Texture formats and resolutions
 
@@ -89,3 +89,39 @@ Date: 11 December 2026. Build: `PARADOX-3D/`.
 - Source assets live in `assets/src/` (not in repo yet).
 - Runtime assets live in `public/assets/` and are loaded by Vite.
 - Current build ships no asset files; all content is code-generated.
+
+---
+
+## 11. First real GLTF asset (Prompt 13)
+
+- Asset: `public/assets/models/char_hero_benchmark_lod0.glb`
+- Source: `Vuena/free-low-poly-characters-cc0` (GitHub), CC0 1.0.
+- Licence: `assets/licenses/CC0-1.0.txt`, `assets/licenses/CC0-1.0-dedication.txt`.
+- Loader: `src/gltfCharacter.ts` (`loadBenchmarkCharacter`) using
+  `THREE.GLTFLoader`, `THREE.AnimationMixer`.
+- Skeleton: 22 Mixamo-named bones; skinned mesh, rigid skinning.
+- Clips: idle, walk, run, jump, fall, wave, punch, death, cheer, dance.
+- Texture: one embedded 256×256 palette.
+- Triangles: 2,976. Height 1.8 m, feet at origin, facing +Z.
+- This asset is a technical integration benchmark, not the final Jon Lee Han
+  model. Custom characters follow the same pipeline: export GLB, place in
+  `public/assets/models/`, load with `loadBenchmarkCharacter`-style code, map
+  clips by name, drive via `AnimationMixer` + `applyPose`.
+
+---
+
+## 12. Pixel-art presentation pass
+
+- Runtime look is now pixel art: low-resolution scene render, ACES tone map,
+  sRGB encode, 4x4 ordered dither, 32-colour palette, nearest-neighbour integer
+  upscale. Code: `src/pixel.ts`. The HUD and menus are not pixelated.
+- Terrain and prop maps use 16x16 nearest-filtered tiles: `pixelSand`,
+  `pixelGrass`, `pixelStone`, `pixelWood` in `src/textures.ts`. They replace the
+  128 px smooth noise maps on terrain and ruins; the PBR character maps are
+  unchanged.
+- Quality tiers choose the pixel grid height: LOW 180, MEDIUM 270, HIGH 350.
+- Landmark set pieces are built from flat-shaded primitives in `src/world.ts`
+  and listed in `regions.ts`. Full details and the landmark table are in
+  `PIXEL_ART.md`.
+- No new asset files are shipped. The palette, tiles and set pieces are code.
+
