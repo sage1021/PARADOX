@@ -195,20 +195,24 @@ export function renderJonModel(
       ctx.moveTo(-13.8 + twist * 0.4, -38.2 + bob);
       ctx.lineTo(-11.2 + twist * 0.4, -30.0 + bob);
       ctx.stroke();
-      // Silver pendant on a chain in the open collar
-      ctx.strokeStyle = '#c8cfd9';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-3.0, -38.6 + bob);
-      ctx.lineTo(0, -32.6 + bob);
-      ctx.lineTo(3.0, -38.6 + bob);
-      ctx.stroke();
-      if (eq.keepsake === 'eq_jon_pendant') {
-        ctx.fillStyle = '#e2e7ee';
-        ctx.fillRect(-1.5, -32.8 + bob, 3.0, 4.2);
-        ctx.fillStyle = '#9fa8b4';
-        ctx.fillRect(0.4, -31.8 + bob, 1.6, 3.0);
-      }
+    }
+  }
+
+  // Silver pendant on a chain in the open collar. Drawn after the heavy-coat
+  // mantle so the keepsake tag stays visible while that garment is equipped.
+  if (!flash && !pose.facingBack) {
+    ctx.strokeStyle = '#c8cfd9';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-3.0, -38.6 + bob);
+    ctx.lineTo(0, -32.6 + bob);
+    ctx.lineTo(3.0, -38.6 + bob);
+    ctx.stroke();
+    if (eq.keepsake === 'eq_jon_pendant') {
+      ctx.fillStyle = '#e2e7ee';
+      ctx.fillRect(-1.5, -32.8 + bob, 3.0, 4.2);
+      ctx.fillStyle = '#9fa8b4';
+      ctx.fillRect(0.4, -31.8 + bob, 1.6, 3.0);
     }
   }
 
@@ -424,22 +428,27 @@ export function renderVivianModel(
     [5.0, locRootY - 4, 12.4 + hs, -29 + bob * 0.5, 2.6],
     [1.8, locRootY - 3, 8.2 + hs, -19.5 + bob * 0.4, 2.4],
   ];
-  for (let i = 0; i < strands.length; i++) {
-    const [rx, ry, ex, ey, w] = strands[i];
-    ctx.strokeStyle = flash ? '#fff' : i % 2 === 0 ? hair : '#171922';
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    ctx.moveTo(rx, ry);
-    ctx.quadraticCurveTo(rx + 4.2 + hs * 0.4, (ry + ey) * 0.5, ex, ey);
-    ctx.stroke();
-    // Small loc bead highlight
-    if (!flash) {
-      ctx.fillStyle = hairHi;
+  const drawLocs = () => {
+    for (let i = 0; i < strands.length; i++) {
+      const [rx, ry, ex, ey, w] = strands[i];
+      ctx.strokeStyle = flash ? '#fff' : i % 2 === 0 ? hair : '#171922';
+      ctx.lineWidth = w;
       ctx.beginPath();
-      ctx.arc(ex - 0.4, ey + 0.6, w * 0.34, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(rx, ry);
+      ctx.quadraticCurveTo(rx + 4.2 + hs * 0.4, (ry + ey) * 0.5, ex, ey);
+      ctx.stroke();
+      // Small loc bead highlight
+      if (!flash) {
+        ctx.fillStyle = hairHi;
+        ctx.beginPath();
+        ctx.arc(ex - 0.4, ey + 0.6, w * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-  }
+  };
+  // In front view the locs hang behind the shoulders. In back view they are
+  // drawn again over the back below, so the ponytail is not hidden.
+  drawLocs();
 
   // Legs hidden under the long skirt; dark shoes peek out at the floor
   drawArticulatedLeg(ctx, -3.6, -18 + bob * 0.3, pose.leftLegSwing * 0.35, pose.leftFootLift * 0.3, 3.2, '#1a1418', '#121014', pose.lookX, flash);
@@ -554,14 +563,16 @@ export function renderVivianModel(
     ctx.moveTo(3.6, -34.4 + bob);
     ctx.lineTo(3.2, -25.2 + bob);
     ctx.stroke();
-    // Gold buttons down the centre
-    for (const by of [-32.2, -30.2, -28.2, -26.2]) {
-      ctx.fillStyle = gold;
-      ctx.beginPath();
-      ctx.arc(0, by + bob, 1.05, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = goldHi;
-      ctx.fillRect(-0.4, by - 0.5 + bob, 0.8, 0.8);
+    // Gold buttons down the centre (front of the vest only)
+    if (!pose.facingBack) {
+      for (const by of [-32.2, -30.2, -28.2, -26.2]) {
+        ctx.fillStyle = gold;
+        ctx.beginPath();
+        ctx.arc(0, by + bob, 1.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = goldHi;
+        ctx.fillRect(-0.4, by - 0.5 + bob, 0.8, 0.8);
+      }
     }
     // Shoulder straps
     ctx.fillStyle = dressL;
@@ -600,17 +611,19 @@ export function renderVivianModel(
     ctx.arc(-3.2, -17.6 + bob, 1.1, 0, Math.PI * 2);
     ctx.fill();
     // Gold necklace over the cream neckline
-    ctx.strokeStyle = goldHi;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(-4.6 + pose.lookX * 1.2, -38.6 + bob);
-    ctx.lineTo(0, -35.8 + bob);
-    ctx.lineTo(4.6 + pose.lookX * 1.2, -38.6 + bob);
-    ctx.stroke();
-    ctx.fillStyle = gold;
-    ctx.beginPath();
-    ctx.arc(0, -35.6 + bob, 1.0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!pose.facingBack) {
+      ctx.strokeStyle = goldHi;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-4.6 + pose.lookX * 1.2, -38.6 + bob);
+      ctx.lineTo(0, -35.8 + bob);
+      ctx.lineTo(4.6 + pose.lookX * 1.2, -38.6 + bob);
+      ctx.stroke();
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.arc(0, -35.6 + bob, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Bare dark forearms with gold bangles, under cream puff sleeves
@@ -674,6 +687,9 @@ export function renderVivianModel(
       ctx.fill();
     }
   }
+
+  // Back view: the hanging locs fall over the back of the vest and skirt
+  if (pose.facingBack) drawLocs();
 
   // Neck
   drawNeck(ctx, -37.5 + bob, -47.8 + bob, 2.9, skin, skinSh, flash);
@@ -970,8 +986,10 @@ export function renderYuModel(
   if (!flash) {
     ctx.fillStyle = tunicHi;
     ctx.fillRect(-5.2, -46.2 + bob, 10.4, 0.9);
-    ctx.fillStyle = frog;
-    ctx.fillRect(-1.2, -45.0 + bob, 2.4, 2.4);
+    if (!pose.facingBack) {
+      ctx.fillStyle = frog;
+      ctx.fillRect(-1.2, -45.0 + bob, 2.4, 2.4);
+    }
   }
 
   // Neck

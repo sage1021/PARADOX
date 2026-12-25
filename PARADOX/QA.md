@@ -139,8 +139,35 @@ controls were not changed.
 | World NPC `npc_yu` at fractured (3340, 2340), fresh save, Jon active | New model: black tunic with sash; prompt `Speak to Yu Van Goh`; fps 60 |
 | Dialogue box portrait (talked to both NPCs with `F`) | New Jon and Yu portraits show in the dialogue box; no page errors |
 
-Not rechecked in this pass: side and back views, walk / attack / ability poses
-on the new models, and equipment visuals (coat, weapon, keepsake) on them.
+### Pose and equipment pass (new character models)
+
+Checked in the inventory character preview (Front, Side and Back angles; Idle,
+Walk, Run, Atk, Skill, Dog and Hit poses) for all three characters, with the
+default kit and the alternate equipment equipped through `equipItem`.
+
+| Check | Result |
+| --- | --- |
+| Jon, default kit (knuckles, jacket, pendant), all poses and angles | Walk, run, attack and ability poses read correctly; knuckles, strike arc and pendant tag draw |
+| Jon, Mended Traveller’s Greatcoat, Split-Edge Shortblade, Two-Halves Tag | Long coat hem, shoulder mantle with silver stitch, blade and pendant draw in walk, attack, ability and back view |
+| Vivian, default kit (stylus, brooch), all poses and angles | Locs, hoops, puff sleeves, vest, skirt hem and stylus draw in walk, attack and ability (eye flash present) |
+| Vivian, Refracted Brass Caliper and Cracked Horizon Lens | Twin brass prongs with prism, chest lens and raised ability pose draw correctly |
+| Yu, Empty Hands and Blank Key-Blank, all poses and angles | Tunic, frog clasps, sash tails, key and empty-palm ability circles draw correctly |
+| Yu, Unmarked Silver Band | Ring and attack echo ring draw at the right hand in idle, attack and ability |
+
+Fixed in this pass (`src/game/characterModels.ts`):
+
+- Vivian, back view: the hanging locs were drawn behind the body and hidden.
+  They are now drawn again over the back.
+- Vivian, back view: the gold vest buttons and the necklace showed on her back.
+  They are now drawn only in front view.
+- Jon, heavy coat: the silver pendant and tag were covered by the shoulder
+  mantle. The pendant is now drawn after the mantle.
+- Yu, back view: the collar frog button showed on the back of the collar. It is
+  now drawn only in front view.
+
+Not rechecked in this pass: in-world pixel-grid screenshots of these poses (the
+preview draws the same models without the pixel pass), the death pose, and
+blade hit-flash frames.
 
 ## 3. Screenshots
 
@@ -171,6 +198,21 @@ Character sheet look pass:
 | `sheet-npc-context.png` | Full-screen Split Mesa view with NPC Yu and the HUD |
 | `sheet-vivian-dialogue.png` | Dialogue box portrait during the Vivian conversation |
 | `sheet-yu-dialogue.png` | Dialogue box portrait during the Yu conversation |
+
+Pose and equipment pass:
+
+| File | Content |
+| --- | --- |
+| `sheet-pose-jon-walk.png` | Jon walk pose, default kit |
+| `sheet-pose-jon-skill.png` | Jon ability pose, default kit |
+| `sheet-pose-jon-heavy-blade.png` | Jon with greatcoat, shortblade and pendant (after pendant fix) |
+| `sheet-pose-vivian-walk.png` | Vivian walk pose, default kit |
+| `sheet-pose-vivian-caliper-skill.png` | Vivian ability pose with caliper and lens |
+| `sheet-pose-vivian-back.png` | Vivian walk pose, back view (after locs fix) |
+| `sheet-pose-yu-walk.png` | Yu walk pose, default kit |
+| `sheet-pose-yu-skill.png` | Yu ability pose, empty hands |
+| `sheet-pose-yu-ring-atk.png` | Yu attack pose with the silver band |
+| `sheet-pose-yu-back.png` | Yu idle pose, back view (after collar fix) |
 
 From the earlier pixel pass (same build):
 
