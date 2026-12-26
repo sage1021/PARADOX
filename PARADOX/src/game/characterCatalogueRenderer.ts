@@ -217,64 +217,195 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
     ctx.fill();
     ctx.restore();
   } else if (id === 'mera') {
-    // === 6. MERA — Deep blue hair, striking golden eyes, elegant unusual silhouette, quiet fixation ===
-    // Long flowing deep-blue back hair
-    ctx.fillStyle = flash ? '#fff' : '#182b57';
+    // === 6. MERA — Dark-skinned woman, long wavy deep-blue hair, golden eyes, royal-blue off-the-shoulder gown ===
+    const meraSkin = '#8a5a3e';
+    const meraSkinSh = '#6b4330';
+    const meraHair = '#182b57';
+    const meraHairHi = '#2f53a0';
+    const meraGown = '#1d3f9e';
+    const meraGownSh = '#15307a';
+    const meraGold = '#d9b44a';
+    const meraGoldHi = '#f3d98a';
+
+    // Long wavy deep-blue back hair falling past the waist
+    ctx.fillStyle = flash ? '#fff' : meraHair;
     ctx.beginPath();
     ctx.moveTo(-9.5, -52 + bob);
     ctx.lineTo(9.5, -52 + bob);
-    ctx.lineTo(12.5 + sway * 0.35, -18 + bob * 0.5);
-    ctx.lineTo(-12.5 + sway * 0.35, -18 + bob * 0.5);
+    ctx.lineTo(12.8 + sway * 0.35, -20 + bob * 0.5);
+    ctx.quadraticCurveTo(14.5 + sway * 0.3, -14 + bob * 0.3, 10.5 + sway * 0.35, -11 + bob * 0.3);
+    ctx.lineTo(-10.5 + sway * 0.35, -11 + bob * 0.3);
+    ctx.quadraticCurveTo(-14.5 + sway * 0.3, -14 + bob * 0.3, -12.8 + sway * 0.35, -20 + bob * 0.5);
     ctx.closePath();
     ctx.fill();
-
-    drawArticulatedLeg(ctx, -3.8, -20 + bob * 0.3, pose.leftLegSwing * 0.5, pose.leftFootLift * 0.4, 3.6, '#141a2b', '#101420', pose.lookX, flash);
-    drawArticulatedLeg(ctx, 3.8, -20 + bob * 0.3, pose.rightLegSwing * 0.5, pose.rightFootLift * 0.4, 3.6, '#141a2b', '#101420', pose.lookX, flash);
-
-    // Elegant dark-indigo asymmetrical mantle over ivory column dress
-    ctx.fillStyle = flash ? '#fff' : '#1b2640';
-    ctx.beginPath();
-    ctx.moveTo(-10.6, -40 + bob);
-    ctx.lineTo(10.6, -40 + bob);
-    ctx.lineTo(13.8 + sway * 0.45, -3 + bob * 0.25);
-    ctx.lineTo(-12.0 + sway * 0.45, -3 + bob * 0.25);
-    ctx.closePath();
-    ctx.fill();
-    if (!flash && !pose.facingBack) {
-      ctx.fillStyle = '#e6e1d6';
+    if (!flash) {
+      ctx.strokeStyle = meraHairHi;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(-3.5, -39 + bob);
-      ctx.lineTo(2.5, -39 + bob);
-      ctx.lineTo(4.0, -4 + bob * 0.25);
-      ctx.lineTo(-2.5, -4 + bob * 0.25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#d9b44a';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-8, -38 + bob);
-      ctx.lineTo(8, -38 + bob);
+      ctx.moveTo(-10.4, -44 + bob);
+      ctx.quadraticCurveTo(-13, -32 + bob * 0.5, -10.8 + sway * 0.35, -18 + bob * 0.4);
+      ctx.moveTo(10.4, -44 + bob);
+      ctx.quadraticCurveTo(13, -32 + bob * 0.5, 10.8 + sway * 0.35, -18 + bob * 0.4);
       ctx.stroke();
     }
 
-    drawArticulatedArm(ctx, -9.8, -37 + bob, pose.leftHandX, pose.leftHandY, 3.5, '#1b2640', '#f0dfd0', -1.2, flash);
-    drawArticulatedArm(ctx, 9.8, -37 + bob, pose.rightHandX, pose.rightHandY, 3.5, '#151e33', '#f0dfd0', 1.2, flash);
-    drawNeck(ctx, -39 + bob, -49.5 + bob, 2.8, '#f0dfd0', '#d4bfb0', flash);
+    // Dark shoes peek out under the gown hem
+    drawArticulatedLeg(ctx, -3.4, -16 + bob * 0.3, pose.leftLegSwing * 0.3, pose.leftFootLift * 0.3, 3.0, '#161b2c', '#101420', pose.lookX, flash);
+    drawArticulatedLeg(ctx, 3.4, -16 + bob * 0.3, pose.rightLegSwing * 0.3, pose.rightFootLift * 0.3, 3.0, '#131726', '#101420', pose.lookX, flash);
+
+    // Royal-blue floor-length gown with lit and shaded planes
+    const gownHem = -2.5 + bob * 0.25;
+    ctx.fillStyle = flash ? '#fff' : meraGown;
+    ctx.beginPath();
+    ctx.moveTo(-9.4, -38.5 + bob);
+    ctx.lineTo(1.0, -38.5 + bob);
+    ctx.lineTo(1.6 + sway * 0.3, gownHem);
+    ctx.lineTo(-13.8 + sway * 0.45, gownHem);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : meraGownSh;
+    ctx.beginPath();
+    ctx.moveTo(1.0, -38.5 + bob);
+    ctx.lineTo(9.4, -38.5 + bob);
+    ctx.lineTo(13.8 + sway * 0.45, gownHem);
+    ctx.lineTo(1.6 + sway * 0.3, gownHem);
+    ctx.closePath();
+    ctx.fill();
+    if (!flash) {
+      // Skirt folds
+      ctx.strokeStyle = 'rgba(10, 22, 64, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-4.2, -32 + bob);
+      ctx.lineTo(-8.6 + sway * 0.35, gownHem - 1.4);
+      ctx.moveTo(4.4, -32 + bob);
+      ctx.lineTo(8.2 + sway * 0.35, gownHem - 1.4);
+      ctx.stroke();
+      // Gold embroidered hem
+      ctx.strokeStyle = meraGold;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-12.8 + sway * 0.45, gownHem - 2.2);
+      ctx.lineTo(12.8 + sway * 0.45, gownHem - 2.2);
+      ctx.moveTo(-11.2 + sway * 0.45, gownHem - 4.0);
+      ctx.lineTo(11.2 + sway * 0.45, gownHem - 4.0);
+      ctx.stroke();
+      ctx.fillStyle = meraGoldHi;
+      for (const gx of [-8.4, -4.2, 0, 4.2, 8.4]) {
+        ctx.beginPath();
+        ctx.arc(gx + sway * 0.45, gownHem - 3.1, 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Bare dark shoulders (off-the-shoulder neckline) with gold trim
+    if (!flash && !pose.facingBack) {
+      ctx.fillStyle = meraSkin;
+      ctx.beginPath();
+      ctx.moveTo(-9.6, -38.5 + bob);
+      ctx.lineTo(-7.0, -41.4 + bob);
+      ctx.lineTo(-2.8, -40.2 + bob);
+      ctx.lineTo(0, -37.6 + bob);
+      ctx.lineTo(2.8, -40.2 + bob);
+      ctx.lineTo(7.0, -41.4 + bob);
+      ctx.lineTo(9.6, -38.5 + bob);
+      ctx.lineTo(8.8, -35.6 + bob);
+      ctx.lineTo(-8.8, -35.6 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = meraGold;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-9.0, -38.2 + bob);
+      ctx.quadraticCurveTo(-4.6, -36.2 + bob, 0, -37.6 + bob);
+      ctx.quadraticCurveTo(4.6, -36.2 + bob, 9.0, -38.2 + bob);
+      ctx.stroke();
+    }
+
+    // Fitted bodice with gold chain belt
+    ctx.fillStyle = flash ? '#fff' : meraGown;
+    ctx.beginPath();
+    ctx.moveTo(-8.8, -35.8 + bob);
+    ctx.lineTo(8.8, -35.8 + bob);
+    ctx.lineTo(7.8, -24.6 + bob);
+    ctx.lineTo(-7.8, -24.6 + bob);
+    ctx.closePath();
+    ctx.fill();
+    if (!flash) {
+      ctx.strokeStyle = meraGold;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-8.0, -24.6 + bob);
+      ctx.quadraticCurveTo(0, -22.8 + bob, 8.0, -24.6 + bob);
+      ctx.stroke();
+      ctx.fillStyle = meraGoldHi;
+      ctx.beginPath();
+      ctx.arc(0, -23.6 + bob, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      // Hanging gold chain loop
+      ctx.strokeStyle = meraGoldHi;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -23.4 + bob);
+      ctx.quadraticCurveTo(-5.0, -19.8 + bob, -3.0, -16.8 + bob);
+      ctx.stroke();
+      // Gold necklace
+      if (!pose.facingBack) {
+        ctx.strokeStyle = meraGoldHi;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(-4.4, -38.4 + bob);
+        ctx.lineTo(0, -35.2 + bob);
+        ctx.lineTo(4.4, -38.4 + bob);
+        ctx.stroke();
+        ctx.fillStyle = meraGold;
+        ctx.beginPath();
+        ctx.arc(0, -35.0 + bob, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Bare dark arms with gold bracelets (gown is off the shoulders)
+    drawArticulatedArm(ctx, -9.8, -36.4 + bob, pose.leftHandX, pose.leftHandY, 3.3, meraSkin, meraSkin, -1.2, flash);
+    drawArticulatedArm(ctx, 9.8, -36.4 + bob, pose.rightHandX, pose.rightHandY, 3.3, meraSkinSh, meraSkin, 1.2, flash);
+    if (!flash) {
+      for (const [shX, handX, handY] of [
+        [-9.8, pose.leftHandX, pose.leftHandY],
+        [9.8, pose.rightHandX, pose.rightHandY],
+      ]) {
+        const bx = shX + (handX - shX) * 0.78;
+        const by = -36.4 + bob + (handY - (-36.4 + bob)) * 0.78;
+        ctx.fillStyle = meraGold;
+        ctx.fillRect(bx - 2.0, by - 1.8, 4.0, 1.5);
+        ctx.fillStyle = meraGoldHi;
+        ctx.fillRect(bx - 2.0, by + 0.1, 4.0, 1.2);
+      }
+    }
+
+    drawNeck(ctx, -39 + bob, -49.5 + bob, 2.8, meraSkin, meraSkinSh, flash);
 
     ctx.save();
     ctx.translate(0, -50.5 + bob);
-    drawSculptedHead(ctx, 0, 7.2, 8.6, '#f0dfd0', '#d4bfb0', '#161f33', flash, 0.64);
+    drawSculptedHead(ctx, 0, 7.2, 8.6, meraSkin, meraSkinSh, '#161f33', flash, 0.64);
     if (!pose.facingBack && !flash) {
       drawExpressiveFace(ctx, 0, pose.gazeX * 0.6, expression, time, {
         eyeColor: '#ecc24d',
-        browColor: '#1b2d59',
+        browColor: '#141c38',
         eyeWidth: 3.1,
         eyeHeight: 2.0,
         eyeSpacing: 2.75,
         blinkOffset: 3.9,
         luminous: true,
-        mouthTone: 'rgba(105,72,62,0.55)',
+        mouthTone: 'rgba(70, 36, 28, 0.6)',
       });
+      // Gold hoop earrings
+      ctx.strokeStyle = meraGold;
+      ctx.lineWidth = 1.2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * 8.0 + pose.gazeX * 0.5, 1.6, 1.9, 2.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     // Sculpted deep-blue hair crown & framing side locks
     ctx.fillStyle = flash ? '#fff' : '#203a73';
@@ -297,9 +428,19 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
     }
     ctx.closePath();
     ctx.fill();
+    if (!flash) {
+      ctx.fillStyle = meraHairHi;
+      ctx.beginPath();
+      ctx.moveTo(-6.4, -6.6);
+      ctx.lineTo(0, -10.6);
+      ctx.lineTo(5.8, -7.0);
+      ctx.lineTo(0, -8.2);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   } else if (id === 'myrin') {
-    // === 7. EELDER MYRIN — Large humanoid wolf, dark weathered fur, scars, tired distinctly human eyes ===
+    // === 7. EELDER MYRIN — Large wolf (not human), dark grey fur, lighter muzzle, amber-yellow eyes ===
     // Heavy deliberate legs & weathered boots/wraps
     drawArticulatedLeg(ctx, -7.2, -24 + bob * 0.4, pose.leftLegSwing, pose.leftFootLift, 6.8, '#36322f', '#252220', pose.lookX, flash);
     drawArticulatedLeg(ctx, 7.2, -24 + bob * 0.4, pose.rightLegSwing, pose.rightFootLift, 6.8, '#2d2927', '#252220', pose.lookX, flash);
@@ -383,8 +524,8 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
     ctx.stroke();
 
     if (!pose.facingBack && !flash) {
-      // Muzzle plane (darker weathered fur + nose)
-      ctx.fillStyle = '#3a3430';
+      // Lighter grey muzzle plane and nose
+      ctx.fillStyle = '#7d766e';
       ctx.beginPath();
       ctx.moveTo(-4.8, 1.5);
       ctx.lineTo(4.8, 1.5);
@@ -409,15 +550,21 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
       ctx.lineTo(-2.6, 1.4);
       ctx.stroke();
 
-      // Tired, distinctly HUMAN eyes (clear warm sclera, iris, catchlight, weary drooping brows)
+      // Amber-yellow wolf eyes with dark pupils and heavy, weary brows
       const gx = pose.gazeX * 0.65;
       for (const side of [-1, 1]) {
         const ex = gx + side * 4.2;
-        ctx.fillStyle = '#e8dfd2';
-        ctx.fillRect(ex - 2.2, -2.0, 4.4, 2.3);
-        ctx.fillStyle = '#574536';
-        ctx.fillRect(ex - 1.0, -2.0, 2.0, 2.3);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#f0b63c';
+        ctx.beginPath();
+        ctx.moveTo(ex - 2.4 * side, -0.6);
+        ctx.lineTo(ex + 2.2 * side, -2.4);
+        ctx.lineTo(ex + 2.2 * side, 0.2);
+        ctx.lineTo(ex - 1.6 * side, 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#231a0d';
+        ctx.fillRect(ex - 0.8, -2.0, 1.6, 2.3);
+        ctx.fillStyle = '#fff7d6';
         ctx.fillRect(ex - 0.5, -1.7, 0.7, 0.7);
         // Heavy, weary brow
         ctx.strokeStyle = '#26221f';
@@ -430,35 +577,57 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
     }
     ctx.restore();
   } else if (id === 'milo') {
-    // === 8. MILO — Android child, slight early-teen build, luminous eyes, subtle mechanical details ===
-    drawArticulatedLeg(ctx, -3.6, -16 + bob * 0.4, pose.leftLegSwing, pose.leftFootLift, 3.4, '#47555e', '#2e3840', pose.lookX, flash);
-    drawArticulatedLeg(ctx, 3.6, -16 + bob * 0.4, pose.rightLegSwing, pose.rightFootLift, 3.4, '#3e4b54', '#2e3840', pose.lookX, flash);
+    // === 8. MILO — Android boy, early-teen build, dark hair, bright blue glowing eyes, NO goggles ===
+    // Exposed silver mechanical legs with dark joints, dark shorts over the upper legs
+    drawArticulatedLeg(ctx, -3.6, -16 + bob * 0.4, pose.leftLegSwing, pose.leftFootLift, 3.4, '#3d4850', '#b9c1c6', pose.lookX, flash);
+    drawArticulatedLeg(ctx, 3.6, -16 + bob * 0.4, pose.rightLegSwing, pose.rightFootLift, 3.4, '#343e46', '#aab3b9', pose.lookX, flash);
 
-    // Clean understated slate utility tunic
-    ctx.fillStyle = flash ? '#fff' : '#5e707a';
+    // Dark under-shirt with white cropped jacket panels and dark shoulder straps
+    ctx.fillStyle = flash ? '#fff' : '#2f3a42';
+    ctx.fillRect(-5.2, -30 + bob, 10.4, 14);
+    ctx.fillStyle = flash ? '#fff' : '#e9e8e2';
     ctx.beginPath();
-    ctx.moveTo(-8.5, -30 + bob);
-    ctx.lineTo(8.5, -30 + bob);
-    ctx.lineTo(9.4, -12 + bob * 0.4);
-    ctx.lineTo(-9.4, -12 + bob * 0.4);
+    ctx.moveTo(-8.8, -30 + bob);
+    ctx.lineTo(-4.4, -30 + bob);
+    ctx.lineTo(-4.8, -17 + bob * 0.4);
+    ctx.lineTo(-9.2, -17 + bob * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : '#d3d2cc';
+    ctx.beginPath();
+    ctx.moveTo(4.4, -30 + bob);
+    ctx.lineTo(8.8, -30 + bob);
+    ctx.lineTo(9.2, -17 + bob * 0.4);
+    ctx.lineTo(4.8, -17 + bob * 0.4);
     ctx.closePath();
     ctx.fill();
     if (!flash) {
-      ctx.fillStyle = '#cfd8dc';
-      ctx.fillRect(-3.0, -29.5 + bob, 6.0, 12);
-      // Subtle chest seam + tiny status pin
-      ctx.strokeStyle = '#38444c';
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(-6.5, -28 + bob, 13, 8);
+      // Dark shoulder straps and chest buckle
+      ctx.fillStyle = '#39454e';
+      ctx.fillRect(-6.8, -30.4 + bob, 2.4, 9.6);
+      ctx.fillRect(4.4, -30.4 + bob, 2.4, 9.6);
+      ctx.fillStyle = '#1f262c';
+      ctx.fillRect(-8.8, -20 + bob, 17.6, 2.6);
+      ctx.fillStyle = '#c9d0d4';
+      ctx.fillRect(-1.5, -20.2 + bob, 3.0, 3.0);
+      // Subtle jacket seam
+      ctx.strokeStyle = '#a9b2b8';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(-8.2, -24 + bob);
+      ctx.lineTo(-5.2, -24 + bob);
+      ctx.moveTo(8.2, -24 + bob);
+      ctx.lineTo(5.2, -24 + bob);
+      ctx.stroke();
     }
 
-    // Arms with subtle wrist mechanical joint rings
-    drawArticulatedArm(ctx, -8.2, -28 + bob, pose.leftHandX, pose.leftHandY, 3.1, '#5e707a', '#e4e2dc', -1.4, flash, '#7d8c94');
-    drawArticulatedArm(ctx, 8.2, -28 + bob, pose.rightHandX, pose.rightHandY, 3.1, '#50616b', '#e4e2dc', 1.4, flash, '#7d8c94');
+    // Exposed silver mechanical arms with dark joints
+    drawArticulatedArm(ctx, -8.2, -28 + bob, pose.leftHandX, pose.leftHandY, 3.1, '#c9d0d4', '#e4e2dc', -1.4, flash, '#39454e');
+    drawArticulatedArm(ctx, 8.2, -28 + bob, pose.rightHandX, pose.rightHandY, 3.1, '#aeb7bd', '#e4e2dc', 1.4, flash, '#39454e');
     drawNeck(ctx, -29.5 + bob, -39 + bob, 2.5, '#d8dad6', '#9aa6ad', flash);
     if (!flash) {
-      // Subtle mechanical collar ring on neck
-      ctx.strokeStyle = '#73828a';
+      // Mechanical collar ring on neck
+      ctx.strokeStyle = '#39454e';
       ctx.lineWidth = 1.0;
       ctx.beginPath();
       ctx.moveTo(-2.6, -32 + bob);
@@ -466,7 +635,7 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
       ctx.stroke();
     }
 
-    // Head with subtle cheek seams & luminous eyes (delayed expression clock!)
+    // Head with subtle cheek seams & bright blue eyes; no goggles anywhere
     ctx.save();
     ctx.translate(0, -40 + bob);
     ctx.rotate(pose.headTilt);
@@ -483,8 +652,8 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
       ctx.stroke();
 
       drawExpressiveFace(ctx, 0, pose.gazeX, expression, time - spec.expressionDelay, {
-        eyeColor: '#89e0b8',
-        browColor: '#48545c',
+        eyeColor: '#74cfff',
+        browColor: '#3d474f',
         eyeWidth: 2.7,
         eyeHeight: 2.1,
         eyeSpacing: 2.5,
@@ -493,7 +662,7 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
         mouthTone: 'rgba(84, 94, 100, 0.55)',
       });
     }
-    ctx.fillStyle = flash ? '#fff' : '#4a555e';
+    ctx.fillStyle = flash ? '#fff' : '#3a4048';
     ctx.beginPath();
     if (pose.facingBack) {
       ctx.moveTo(-8.0, 3.2);
@@ -508,82 +677,104 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
       ctx.lineTo(0, -9.8);
       ctx.lineTo(7.4, -7.0);
       ctx.lineTo(7.8, 0.2);
-      ctx.lineTo(0, -4.4);
+      ctx.lineTo(4.6, -3.8);
+      ctx.lineTo(0, -2.8);
+      ctx.lineTo(-4.6, -3.8);
     }
     ctx.closePath();
     ctx.fill();
+    if (!flash) {
+      ctx.fillStyle = '#525b64';
+      ctx.beginPath();
+      ctx.moveTo(-5.2, -7.0);
+      ctx.lineTo(0, -9.4);
+      ctx.lineTo(4.6, -7.2);
+      ctx.lineTo(0, -6.6);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   } else if (id === 'tessa') {
-    // === 9. TESSA GIBBINS — Teenage girl, practical clothing, paint-stained hands, unusual projected shadow ===
-    drawArticulatedLeg(ctx, -4.2, -18.5 + bob * 0.4, pose.leftLegSwing, pose.leftFootLift, 3.9, '#333b42', '#4a3529', pose.lookX, flash);
-    drawArticulatedLeg(ctx, 4.2, -18.5 + bob * 0.4, pose.rightLegSwing, pose.rightFootLift, 3.9, '#2b3238', '#4a3529', pose.lookX, flash);
+    // === 9. TESSA GIBBINS — Teenage girl, short dark bob, cream rolled-sleeve shirt, dark bib overalls with paint stains, sketchbook (NO bow or arrow) ===
+    drawArticulatedLeg(ctx, -4.2, -18.5 + bob * 0.4, pose.leftLegSwing, pose.leftFootLift, 3.9, '#333b44', '#3a2c22', pose.lookX, flash);
+    drawArticulatedLeg(ctx, 4.2, -18.5 + bob * 0.4, pose.rightLegSwing, pose.rightFootLift, 3.9, '#2c343c', '#3a2c22', pose.lookX, flash);
 
-    // Practical cropped canvas jacket + inner shirt + utility belt
-    ctx.fillStyle = flash ? '#fff' : '#e0d9cc';
-    ctx.fillRect(-6.5, -33 + bob, 13, 16);
-    ctx.fillStyle = flash ? '#fff' : '#485e70';
+    // Cream shirt with dark bib overalls over it
+    ctx.fillStyle = flash ? '#fff' : '#e6dcc8';
+    ctx.fillRect(-8.4, -33.5 + bob, 16.8, 15);
+    ctx.fillStyle = flash ? '#fff' : '#2f3a44';
     ctx.beginPath();
-    ctx.moveTo(-10.2, -33.5 + bob);
-    ctx.lineTo(10.2, -33.5 + bob);
-    ctx.lineTo(9.6, -20.5 + bob);
-    ctx.lineTo(-9.6, -20.5 + bob);
+    ctx.moveTo(-7.4, -27.5 + bob);
+    ctx.lineTo(7.4, -27.5 + bob);
+    ctx.lineTo(9.4, -14.5 + bob * 0.4);
+    ctx.lineTo(-9.4, -14.5 + bob * 0.4);
     ctx.closePath();
     ctx.fill();
     if (!flash) {
+      // Bib front with shoulder straps
       if (!pose.facingBack) {
-        ctx.fillStyle = '#dfd8ca';
-        ctx.fillRect(-3.0, -33 + bob, 6.0, 12.5);
-        // Subtle paint splatters on jacket
-        ctx.fillStyle = '#c97b63';
-        ctx.fillRect(-7.6, -25.5 + bob, 2.6, 2.2);
-        ctx.fillStyle = '#e0b263';
-        ctx.fillRect(5.2, -23.5 + bob, 2.2, 2.0);
+        ctx.fillStyle = '#2f3a44';
+        ctx.fillRect(-5.2, -32 + bob, 10.4, 12);
+        ctx.fillRect(-6.4, -34 + bob, 2.4, 10);
+        ctx.fillRect(4.0, -34 + bob, 2.4, 10);
+        ctx.fillStyle = '#e6dcc8';
+        ctx.fillRect(-2.4, -29.5 + bob, 4.8, 4.4);
+      } else {
+        ctx.fillStyle = '#26303a';
+        ctx.fillRect(-6.4, -34 + bob, 2.4, 10);
+        ctx.fillRect(4.0, -34 + bob, 2.4, 10);
       }
-      ctx.fillStyle = '#5c412d';
-      ctx.fillRect(-8.8, -19.8 + bob, 17.6, 2.6);
-      ctx.fillRect(4.5, -20 + bob, 4.2, 5.2); // brush/supply pouch
+      // Blue and orange paint stains on the overalls
+      ctx.fillStyle = '#4a86c8';
+      ctx.fillRect(-8.0, -22.5 + bob, 2.8, 2.4);
+      ctx.fillRect(5.4, -18.4 + bob, 2.4, 2.6);
+      ctx.fillStyle = '#d98a3f';
+      ctx.fillRect(-7.2, -16.8 + bob, 2.6, 2.2);
+      ctx.fillRect(3.6, -23.6 + bob, 2.2, 2.0);
     }
 
-    // Rolled-sleeve arms & paint-stained hands
-    drawArticulatedArm(ctx, -9.2, -31 + bob, pose.leftHandX, pose.leftHandY, 3.5, '#485e70', '#ecd5c0', -1.8, flash, '#647b8f');
-    drawArticulatedArm(ctx, 9.2, -31 + bob, pose.rightHandX, pose.rightHandY, 3.5, '#3b4e5e', '#ecd5c0', 1.8, flash, '#647b8f');
+    // Rolled cream sleeves, dark gloves, paint-stained hands
+    drawArticulatedArm(ctx, -9.2, -31.5 + bob, pose.leftHandX, pose.leftHandY, 3.4, '#e6dcc8', '#2b2f36', -1.8, flash, '#d8ccb4');
+    drawArticulatedArm(ctx, 9.2, -31.5 + bob, pose.rightHandX, pose.rightHandY, 3.4, '#d8ceb8', '#2b2f36', 1.8, flash, '#c9bca2');
     if (!flash) {
-      // Distinct paint stains on both hands + small wooden paintbrush
-      ctx.fillStyle = '#c97b63';
+      ctx.fillStyle = 'rgba(201,123,99,0.8)';
       ctx.beginPath();
-      ctx.arc(pose.leftHandX - 0.6, pose.leftHandY + 0.5, 1.45, 0, Math.PI * 2);
+      ctx.arc(pose.leftHandX - 0.6, pose.leftHandY + 0.5, 0.9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#e0b263';
       ctx.beginPath();
-      ctx.arc(pose.rightHandX + 0.7, pose.rightHandY + 0.4, 1.5, 0, Math.PI * 2);
+      ctx.arc(pose.rightHandX + 0.7, pose.rightHandY + 0.4, 0.9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#755338';
-      ctx.lineWidth = 1.6;
+      // Sketchbook held in the left hand (no bow or arrow)
+      ctx.save();
+      ctx.translate(pose.leftHandX - 1.0, pose.leftHandY - 2.2);
+      ctx.rotate(-0.22);
+      ctx.fillStyle = '#ece5d6';
+      ctx.strokeStyle = '#4a3f3a';
+      ctx.lineWidth = 0.7;
+      ctx.fillRect(-4.4, -5.6, 8.8, 11.0);
+      ctx.strokeRect(-4.4, -5.6, 8.8, 11.0);
+      ctx.strokeStyle = '#8a7f72';
+      ctx.lineWidth = 0.6;
       ctx.beginPath();
-      ctx.moveTo(pose.rightHandX - 2, pose.rightHandY + 1);
-      ctx.lineTo(pose.rightHandX + 10, pose.rightHandY - 5);
+      ctx.moveTo(-2.6, -2.8);
+      ctx.lineTo(2.6, -2.8);
+      ctx.moveTo(-2.6, -0.4);
+      ctx.lineTo(2.6, -0.4);
+      ctx.moveTo(-2.6, 2.0);
+      ctx.lineTo(1.6, 2.0);
       ctx.stroke();
-      ctx.fillStyle = '#c97b63';
-      ctx.fillRect(pose.rightHandX + 9, pose.rightHandY - 6.5, 3, 2.4);
+      ctx.restore();
     }
 
     drawNeck(ctx, -33 + bob, -42.5 + bob, 2.7, '#ecd5c0', '#d1b59d', flash);
     ctx.save();
     ctx.translate(0, -43.5 + bob);
     ctx.rotate(pose.headTilt);
-    // Messy short ponytail behind head
-    ctx.fillStyle = flash ? '#fff' : '#593629';
-    ctx.beginPath();
-    ctx.moveTo(-4, -2);
-    ctx.lineTo(-9 + pose.hairSway * 0.6, 5.5);
-    ctx.lineTo(-2, 4);
-    ctx.closePath();
-    ctx.fill();
     drawSculptedHead(ctx, 0, 7.1, 8.1, '#ecd5c0', '#d1b69f', '#241d19', flash, 0.74);
     if (!pose.facingBack && !flash) {
       drawExpressiveFace(ctx, 0, pose.gazeX, expression, time, {
-        eyeColor: '#2d241f',
-        browColor: '#4f3024',
+        eyeColor: '#3d6fa8',
+        browColor: '#2e2926',
         eyeWidth: 2.7,
         eyeHeight: 2.0,
         eyeSpacing: 2.6,
@@ -594,73 +785,177 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
       ctx.fillStyle = 'rgba(201,123,99,0.72)';
       ctx.fillRect(pose.gazeX + 3.6, 2.2, 1.6, 1.2);
     }
-    ctx.fillStyle = flash ? '#fff' : '#6e4434';
+    // Short dark bob
+    ctx.fillStyle = flash ? '#fff' : '#2a2220';
     ctx.beginPath();
     if (pose.facingBack) {
-      ctx.moveTo(-8.6, 4.2);
+      ctx.moveTo(-8.8, 5.2);
+      ctx.lineTo(-8.4, -7.2);
+      ctx.lineTo(0, -10.4);
+      ctx.lineTo(8.4, -7.0);
+      ctx.lineTo(8.8, 5.2);
+      ctx.lineTo(0, 7.2);
+    } else {
+      ctx.moveTo(-8.8, 3.6);
       ctx.lineTo(-8.2, -7.2);
       ctx.lineTo(0, -10.4);
       ctx.lineTo(8.2, -7.0);
-      ctx.lineTo(8.6, 4.2);
-      ctx.lineTo(0, 6.2);
-    } else {
-      ctx.moveTo(-8.4, 1.8);
-      ctx.lineTo(-8.0, -7.2);
-      ctx.lineTo(0, -10.4);
-      ctx.lineTo(8.0, -7.0);
-      ctx.lineTo(8.5, 2.0);
-      ctx.lineTo(5.0, -3.5);
-      ctx.lineTo(-1.0, -5.0);
-      ctx.lineTo(-5.5, -3.2);
+      ctx.lineTo(8.8, 3.6);
+      ctx.lineTo(7.0, -1.4);
+      ctx.lineTo(4.8, -3.6);
+      ctx.lineTo(0, -2.6);
+      ctx.lineTo(-4.8, -3.6);
+      ctx.lineTo(-7.0, -1.4);
     }
     ctx.closePath();
     ctx.fill();
-    ctx.restore();
-  } else {
-    // === 10. MA CAROLINE — Older woman, loose white hair, weathered natural features, quiet authority ===
-    // Loose white back hair falling naturally across shoulders
-    ctx.fillStyle = flash ? '#fff' : '#d2cec6';
-    ctx.beginPath();
-    ctx.moveTo(-9.2, -48 + bob);
-    ctx.lineTo(9.2, -48 + bob);
-    ctx.lineTo(11.5 + sway * 0.3, -24 + bob * 0.6);
-    ctx.lineTo(-11.5 + sway * 0.3, -24 + bob * 0.6);
-    ctx.closePath();
-    ctx.fill();
-
-    drawArticulatedLeg(ctx, -4.2, -18 + bob * 0.3, pose.leftLegSwing * 0.6, pose.leftFootLift * 0.4, 4.1, '#2d2b28', '#22201d', pose.lookX, flash);
-    drawArticulatedLeg(ctx, 4.2, -18 + bob * 0.3, pose.rightLegSwing * 0.6, pose.rightFootLift * 0.4, 4.1, '#2d2b28', '#22201d', pose.lookX, flash);
-
-    // Plain, dignified dark wool coat & woven natural-grey shawl (zero magical decorations!)
-    ctx.fillStyle = flash ? '#fff' : '#3d3a35';
-    ctx.beginPath();
-    ctx.moveTo(-11.5, -36 + bob);
-    ctx.lineTo(11.5, -36 + bob);
-    ctx.lineTo(13.8 + sway * 0.4, -3.5 + bob * 0.3);
-    ctx.lineTo(-13.8 + sway * 0.4, -3.5 + bob * 0.3);
-    ctx.closePath();
-    ctx.fill();
-
     if (!flash) {
-      ctx.fillStyle = '#6e6a62';
+      ctx.fillStyle = '#3d3430';
       ctx.beginPath();
-      ctx.moveTo(-12.5, -35.5 + bob);
-      ctx.lineTo(0, -37.5 + bob);
-      ctx.lineTo(12.5, -35.5 + bob);
-      ctx.lineTo(9.5, -23.5 + bob);
-      ctx.lineTo(0, -21 + bob);
-      ctx.lineTo(-9.5, -23.5 + bob);
+      ctx.moveTo(-5.6, -7.2);
+      ctx.lineTo(0, -9.8);
+      ctx.lineTo(4.8, -7.4);
+      ctx.lineTo(0, -6.6);
       ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
+  } else {
+    // === 10. MA CAROLINE — Older woman, white hair pulled back, brown cardigan and shawl over a grey-teal top, long tan skirt, brown bag, necklace, walking stick ===
+    drawArticulatedLeg(ctx, -4.2, -17 + bob * 0.3, pose.leftLegSwing * 0.4, pose.leftFootLift * 0.3, 3.8, '#b89b72', '#2f2823', pose.lookX, flash);
+    drawArticulatedLeg(ctx, 4.2, -17 + bob * 0.3, pose.rightLegSwing * 0.4, pose.rightFootLift * 0.3, 3.8, '#a88c65', '#2f2823', pose.lookX, flash);
 
-    drawArticulatedArm(ctx, -10.6, -33.5 + bob, pose.leftHandX, pose.leftHandY, 3.8, '#4a4741', '#cfb69f', -1.4, flash);
-    drawArticulatedArm(ctx, 10.6, -33.5 + bob, pose.rightHandX, pose.rightHandY, 3.8, '#3d3a35', '#cfb69f', 1.4, flash);
+    // Long tan skirt over the legs
+    ctx.fillStyle = flash ? '#fff' : '#b89b72';
+    ctx.beginPath();
+    ctx.moveTo(-9.2, -23 + bob);
+    ctx.lineTo(9.2, -23 + bob);
+    ctx.lineTo(11.8 + sway * 0.4, -3.0 + bob * 0.25);
+    ctx.lineTo(-11.8 + sway * 0.4, -3.0 + bob * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    if (!flash) {
+      ctx.fillStyle = '#a0855e';
+      ctx.beginPath();
+      ctx.moveTo(1.0, -23 + bob);
+      ctx.lineTo(9.2, -23 + bob);
+      ctx.lineTo(11.8 + sway * 0.4, -3.0 + bob * 0.25);
+      ctx.lineTo(1.6 + sway * 0.3, -3.0 + bob * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      // Skirt folds
+      ctx.strokeStyle = 'rgba(90, 72, 48, 0.35)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-4.6, -21 + bob);
+      ctx.lineTo(-7.0 + sway * 0.3, -5 + bob * 0.25);
+      ctx.moveTo(4.8, -21 + bob);
+      ctx.lineTo(6.8 + sway * 0.3, -5 + bob * 0.25);
+      ctx.stroke();
+    }
+
+    // Brown cardigan over a grey-teal top
+    ctx.fillStyle = flash ? '#fff' : '#6b4a35';
+    ctx.beginPath();
+    ctx.moveTo(-11.2, -36 + bob);
+    ctx.lineTo(11.2, -36 + bob);
+    ctx.lineTo(10.8, -21.5 + bob);
+    ctx.lineTo(-10.8, -21.5 + bob);
+    ctx.closePath();
+    ctx.fill();
+    if (!flash) {
+      ctx.fillStyle = '#4f3424';
+      ctx.beginPath();
+      ctx.moveTo(1.0, -36 + bob);
+      ctx.lineTo(11.2, -36 + bob);
+      ctx.lineTo(10.8, -21.5 + bob);
+      ctx.lineTo(1.0, -21.5 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // Grey-teal top showing under the open cardigan (front view)
+      if (!pose.facingBack) {
+        ctx.fillStyle = '#6f8a86';
+        ctx.beginPath();
+        ctx.moveTo(-4.4, -35.6 + bob);
+        ctx.lineTo(4.4, -35.6 + bob);
+        ctx.lineTo(3.0, -22 + bob);
+        ctx.lineTo(-3.0, -22 + bob);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Brown shawl draped over the shoulders
+      ctx.fillStyle = '#7d5a42';
+      ctx.beginPath();
+      ctx.moveTo(-12.5, -35.2 + bob);
+      ctx.lineTo(-6.4, -38.4 + bob);
+      ctx.lineTo(0, -36.4 + bob);
+      ctx.lineTo(6.4, -38.4 + bob);
+      ctx.lineTo(12.5, -35.2 + bob);
+      ctx.lineTo(9.0, -27.0 + bob);
+      ctx.lineTo(0, -24.6 + bob);
+      ctx.lineTo(-9.0, -27.0 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // Simple necklace at the collar
+      if (!pose.facingBack) {
+        ctx.strokeStyle = '#c9b78e';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-3.8, -36.0 + bob);
+        ctx.lineTo(0, -32.8 + bob);
+        ctx.lineTo(3.8, -36.0 + bob);
+        ctx.stroke();
+        ctx.fillStyle = '#b7d6d0';
+        ctx.beginPath();
+        ctx.arc(0, -32.6 + bob, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Brown shoulder bag with strap across the chest
+      ctx.strokeStyle = '#3f2c1d';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-8.4, -35.6 + bob);
+      ctx.lineTo(7.4, -22.6 + bob);
+      ctx.stroke();
+      ctx.fillStyle = '#7a5334';
+      ctx.strokeStyle = '#3f2c1d';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(5.6, -23.4 + bob, 8.0, 8.2, 1.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(6.4, -21.4 + bob);
+      ctx.quadraticCurveTo(9.6, -23.6 + bob, 12.8, -21.4 + bob);
+      ctx.stroke();
+    }
+
+    drawArticulatedArm(ctx, -10.2, -34 + bob, pose.leftHandX, pose.leftHandY, 3.6, '#6b4a35', '#cfb69f', -1.4, flash, '#553726');
+    drawArticulatedArm(ctx, 10.2, -34 + bob, pose.rightHandX, pose.rightHandY, 3.6, '#5e402e', '#cfb69f', 1.4, flash, '#4a2f20');
     drawNeck(ctx, -35.5 + bob, -45.5 + bob, 3.0, '#cfb69f', '#b39982', flash);
+
+    // Dark walking stick held in the right hand, planted toward the floor
+    if (!flash) {
+      ctx.strokeStyle = '#2e241c';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pose.rightHandX + 1.0, pose.rightHandY - 2.0);
+      ctx.lineTo(pose.rightHandX + 3.6, 0.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(pose.rightHandX + 0.4, pose.rightHandY - 2.4, 2.2, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.stroke();
+    }
 
     ctx.save();
     ctx.translate(0, -46 + bob);
     ctx.rotate(pose.headTilt);
+    // White hair pulled back into a low bun behind the head
+    ctx.fillStyle = flash ? '#fff' : '#cfc9bd';
+    ctx.beginPath();
+    ctx.ellipse(-0.4, -6.4, 5.6, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
     drawSculptedHead(ctx, 0, 7.5, 8.4, '#cfb69f', '#b59a84', '#262320', flash, 0.74);
     if (!pose.facingBack && !flash) {
       drawExpressiveFace(ctx, 0, pose.gazeX * 0.75, expression, time, {
@@ -675,27 +970,38 @@ export function drawCatalogueCharacter(ctx: CanvasRenderingContext2D, p: Catalog
         mouthTone: 'rgba(82, 62, 50, 0.62)',
       });
     }
-    // Loose natural white hair framing face
+    // White hair pulled back close to the crown
     ctx.fillStyle = flash ? '#fff' : '#e3e0d8';
     ctx.beginPath();
     if (pose.facingBack) {
-      ctx.moveTo(-10.2, 14);
-      ctx.lineTo(-9.4, -7.2);
-      ctx.lineTo(0, -10.8);
-      ctx.lineTo(9.4, -7.2);
-      ctx.lineTo(10.2, 14);
+      ctx.moveTo(-9.6, 4.4);
+      ctx.lineTo(-9.0, -6.8);
+      ctx.lineTo(0, -10.4);
+      ctx.lineTo(9.0, -6.8);
+      ctx.lineTo(9.6, 4.4);
+      ctx.lineTo(0, 6.4);
     } else {
-      ctx.moveTo(-9.8, 9.5);
-      ctx.lineTo(-9.2, -7.0);
-      ctx.lineTo(0, -10.8);
-      ctx.lineTo(9.2, -7.0);
-      ctx.lineTo(9.8, 9.5);
-      ctx.lineTo(6.8, -3.2);
+      ctx.moveTo(-9.4, 2.6);
+      ctx.lineTo(-8.8, -6.8);
+      ctx.lineTo(0, -10.4);
+      ctx.lineTo(8.8, -6.8);
+      ctx.lineTo(9.4, 2.6);
+      ctx.lineTo(6.6, -3.4);
       ctx.lineTo(0, -5.8);
-      ctx.lineTo(-6.8, -3.2);
+      ctx.lineTo(-6.6, -3.4);
     }
     ctx.closePath();
     ctx.fill();
+    if (!flash) {
+      ctx.strokeStyle = '#b9b3a6';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-5.6, -6.4);
+      ctx.lineTo(-1.6, -9.2);
+      ctx.moveTo(5.6, -6.4);
+      ctx.lineTo(1.6, -9.2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

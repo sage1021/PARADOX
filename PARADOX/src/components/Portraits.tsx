@@ -76,28 +76,28 @@ export const Portrait: React.FC<{
           {/* Minimal negative-space frame & delicate connection ticks */}
           <rect x="13" y="9" width="38" height="48" fill="none" stroke="#e8e5dd" strokeWidth="0.95" opacity="0.34" />
           <path d="M0 32H13M51 32H64M32 0V9" stroke="#e8e5dd" strokeWidth="0.75" opacity="0.22" />
-          {/* Black high-collar tunic with lit and shaded planes */}
-          <path d="M14 64L19 38H45L50 64Z" fill="#1c1e23" />
-          <path d="M35 38H45L50 64H35Z" fill="#121419" />
-          <path d="M29 37H35L35.6 64H29Z" fill="#21242b" />
+          {/* White high-collar tunic with lit and shaded planes (canon: white clothing) */}
+          <path d="M14 64L19 38H45L50 64Z" fill="#ecebe4" />
+          <path d="M35 38H45L50 64H35Z" fill="#cfcabd" />
+          <path d="M29 37H35L35.6 64H29Z" fill="#dedad0" />
           {/* Mandarin collar */}
-          <rect x="26" y="33" width="12" height="5.6" rx="1" fill="#1c1e23" />
-          <rect x="26" y="33" width="12" height="1" fill="#282c34" />
-          <rect x="30.8" y="35" width="2.4" height="2.4" fill="#8d7c65" />
-          {/* Frog-clasp buttons down the chest */}
-          <line x1="32" y1="38" x2="32" y2="56" stroke="#8d7c65" strokeWidth="0.9" />
-          <path d="M25 41.5Q32 40.1 39 41.5M25 46.5Q32 45.1 39 46.5M25 51.5Q32 50.1 39 51.5" fill="none" stroke="#8d7c65" strokeWidth="1.3" />
-          <circle cx="25" cy="41.5" r="1.5" fill="#b3a084" /><circle cx="39" cy="41.5" r="1.5" fill="#b3a084" />
-          <circle cx="25" cy="46.5" r="1.5" fill="#b3a084" /><circle cx="39" cy="46.5" r="1.5" fill="#b3a084" />
-          <circle cx="25" cy="51.5" r="1.5" fill="#b3a084" /><circle cx="39" cy="51.5" r="1.5" fill="#b3a084" />
-          <rect x="31.2" y="40.2" width="1.6" height="2.6" fill="#8d7c65" />
-          <rect x="31.2" y="45.2" width="1.6" height="2.6" fill="#8d7c65" />
-          <rect x="31.2" y="50.2" width="1.6" height="2.6" fill="#8d7c65" />
-          {/* Dark waist sash with highlight and hanging tail */}
-          <rect x="17" y="56" width="30" height="5.2" fill="#3a2f27" />
-          <rect x="17" y="56" width="30" height="1" fill="#4d3f33" />
-          <rect x="17" y="60.2" width="30" height="1" fill="#2a221c" />
-          <polygon points="23,61 27,61 25.6,64 21.6,64" fill="#2a221c" />
+          <rect x="26" y="33" width="12" height="5.6" rx="1" fill="#ecebe4" />
+          <rect x="26" y="33" width="12" height="1" fill="#f8f6ef" />
+          <rect x="30.8" y="35" width="2.4" height="2.4" fill="#9a7b45" />
+          {/* Frog-clasp buttons down the chest (brass contrast on white) */}
+          <line x1="32" y1="38" x2="32" y2="56" stroke="#9a7b45" strokeWidth="0.9" />
+          <path d="M25 41.5Q32 40.1 39 41.5M25 46.5Q32 45.1 39 46.5M25 51.5Q32 50.1 39 51.5" fill="none" stroke="#9a7b45" strokeWidth="1.3" />
+          <circle cx="25" cy="41.5" r="1.5" fill="#c9a86a" /><circle cx="39" cy="41.5" r="1.5" fill="#c9a86a" />
+          <circle cx="25" cy="46.5" r="1.5" fill="#c9a86a" /><circle cx="39" cy="46.5" r="1.5" fill="#c9a86a" />
+          <circle cx="25" cy="51.5" r="1.5" fill="#c9a86a" /><circle cx="39" cy="51.5" r="1.5" fill="#c9a86a" />
+          <rect x="31.2" y="40.2" width="1.6" height="2.6" fill="#9a7b45" />
+          <rect x="31.2" y="45.2" width="1.6" height="2.6" fill="#9a7b45" />
+          <rect x="31.2" y="50.2" width="1.6" height="2.6" fill="#9a7b45" />
+          {/* White waist sash with highlight and hanging tail */}
+          <rect x="17" y="56" width="30" height="5.2" fill="#e2ded2" />
+          <rect x="17" y="56" width="30" height="1" fill="#f6f3ea" />
+          <rect x="17" y="60.2" width="30" height="1" fill="#bdb7a8" />
+          <polygon points="23,61 27,61 25.6,64 21.6,64" fill="#bdb7a8" />
           {/* Neck + calm face */}
           <rect x="28.5" y="32" width="7" height="5" fill="#cbb7a4" />
           <polygon points="32,12 40.5,19 41.2,27 38.2,34 32,37.8 25.8,34 22.8,27 23.5,19" fill="#e5d4c3" />
@@ -233,53 +233,77 @@ export const Portrait: React.FC<{
           <rect width="64" height="64" fill="#101624" />
           {/* Observation-fixation golden hairline arcs */}
           <path d="M11 19A24 24 0 0 0 11 41M53 19A24 24 0 0 1 53 41" fill="none" stroke="#e5bd49" strokeWidth="1" opacity="0.48" />
-          <path d="M14 64L20 38H44L50 64Z" fill="#1b2640" />
-          <rect x="29" y="39" width="6" height="25" fill="#e6e1d6" />
-          <line x1="21" y1="40" x2="43" y2="40" stroke="#d9b44a" strokeWidth="1.4" />
-          {/* Deep midnight-blue flowing hair */}
-          <polygon points="16.5,52 18,16 32,9 46,16 47.5,52 40,46 40,22 24,22 24,46" fill="#182b57" />
-          <polygon points="32,14 40,20 40.5,27 37.6,33.5 32,37 26.4,33.5 23.5,27 24,20" fill="#f0dfd0" />
-          <polygon points="34.5,21 40.5,27 37.6,33.5 32,37 33.2,28.5" fill="#d4bfb0" />
-          <polygon points="20.5,28 21.5,14 32,9.5 42.5,14 43.5,28 38.5,19.5 32,16.5 25.5,19.5" fill="#203a73" />
+          {/* Royal-blue off-the-shoulder gown with gold trim and hem (canon: gown) */}
+          <path d="M14 64L20 40H44L50 64Z" fill="#1d3f9e" />
+          <path d="M34 40H44L50 64H34Z" fill="#15307a" />
+          <line x1="20" y1="40" x2="44" y2="40" stroke="#e2c15e" strokeWidth="1.6" />
+          {/* Gold chain belt */}
+          <path d="M21 57Q32 59.4 43 57" fill="none" stroke="#e2c15e" strokeWidth="1.6" />
+          <path d="M29 58.4Q27 61 29.4 63" fill="none" stroke="#f3d98a" strokeWidth="1.1" />
+          <line x1="20.4" y1="62.4" x2="43.6" y2="62.4" stroke="#e2c15e" strokeWidth="1.3" />
+          {/* Long wavy deep-blue hair falling behind the shoulders */}
+          <path d="M22 32Q13 44 16 62M24 30Q16 40 20 58M42 32Q51 44 48 62M40 30Q48 40 44 58" fill="none" stroke="#1b2f63" strokeWidth="4" strokeLinecap="round" />
+          <path d="M18 40Q15 48 17 58M46 40Q49 48 47 58" fill="none" stroke="#2b4b9a" strokeWidth="1" strokeLinecap="round" />
+          {/* Bare dark shoulders and neck */}
+          <rect x="27.4" y="33.5" width="9.2" height="7" fill="#7a4d38" />
+          <path d="M17 41Q22 37.6 26.6 40.6L26 43.4Q21 41.6 16.4 43.6Z" fill="#7a4d38" />
+          <path d="M47 41Q42 37.6 37.4 40.6L38 43.4Q43 41.6 47.6 43.6Z" fill="#7a4d38" />
+          {/* Gold earrings, necklace and bracelets */}
+          <circle cx="22.4" cy="32.4" r="1.7" fill="none" stroke="#e2c15e" strokeWidth="1.2" />
+          <circle cx="41.6" cy="32.4" r="1.7" fill="none" stroke="#e2c15e" strokeWidth="1.2" />
+          <path d="M27 39.6Q32 43.8 37 39.6" fill="none" stroke="#f3d98a" strokeWidth="1" />
+          <circle cx="32" cy="43.6" r="1.2" fill="#e2c15e" />
+          {/* Dark-skinned face with lit and shaded facet (canon: dark skin) */}
+          <polygon points="32,14.6 40,20.4 40.6,27.4 37.6,33.6 32,37 26.4,33.6 23.4,27.4 24,20.4" fill="#8a5a3e" />
+          <polygon points="34.5,21.6 40.6,27.4 37.6,33.6 32,37 33.2,28.8" fill="#6b4330" />
+          {/* Deep-blue hair crown with a centre part and framing waves */}
+          <polygon points="20.5,29 21.5,14 32,9.2 42.5,14 43.5,29 38.5,19.5 32,16.4 25.5,19.5" fill="#203a73" />
+          <polygon points="23,15.8 32,10.6 38,13.6 32,16.4" fill="#2f53a0" />
           {/* Striking golden eyes */}
           <rect x="25.6" y="24.2" width="4.8" height="2.6" fill="#ecc24d" />
           <rect x="33.6" y="24.2" width="4.8" height="2.6" fill="#ecc24d" />
-          <rect x="27.3" y="24.6" width="1.2" height="1.8" fill="#5e4309" />
-          <rect x="35.3" y="24.6" width="1.2" height="1.8" fill="#5e4309" />
+          <rect x="27.3" y="24.6" width="1.2" height="1.8" fill="#3a2706" />
+          <rect x="35.3" y="24.6" width="1.2" height="1.8" fill="#3a2706" />
           <rect x="26.5" y="24.5" width="0.9" height="0.9" fill="#fff9db" />
           <rect x="34.5" y="24.5" width="0.9" height="0.9" fill="#fff9db" />
-          <line x1="29.5" y1="32.4" x2="34.5" y2="32.4" stroke="#6e5549" strokeWidth="1.05" />
+          <line x1="29.5" y1="32.4" x2="34.5" y2="32.4" stroke="#4a2c20" strokeWidth="1.05" />
         </>
       )}
 
       {id === 'myrin' && (
         <>
           <rect width="64" height="64" fill="#1b1917" />
-          {/* Broad weathered humanoid wolf shoulders & draped cloth mantle */}
-          <path d="M6 64L12 38H52L58 64Z" fill="#3e3834" />
-          <polygon points="8,41 18,35 46,35 56,41 50,53 14,53" fill="#4d4640" />
-          {/* Pointed ears (left ear subtly notched) */}
+          {/* Broad wolf shoulders in a brown hooded cloak (canon: wolf, not human) */}
+          <path d="M6 64L12 38H52L58 64Z" fill="#4a3a2e" />
+          <polygon points="8,41 18,35 46,35 56,41 50,53 14,53" fill="#5c4736" />
+          <polygon points="18,39 32,42 32,59 21,62" fill="#3b2c20" />
+          <polygon points="46,39 32,42 32,59 43,62" fill="#46342a" />
+          {/* Pointed wolf ears (left ear subtly notched) */}
           <polygon points="18,23 17,7 22,12 24,10 29,17" fill="#3d3733" />
           <polygon points="46,23 47,7 35,17" fill="#3d3733" />
-          {/* Weathered faceted wolf head */}
+          <polygon points="20,20 19.6,10.5 26,17" fill="#5a524b" />
+          <polygon points="44,20 44.4,10.5 38,17" fill="#5a524b" />
+          {/* Dark grey furred wolf head */}
           <polygon points="32,13 45,21 47,30 41,38 32,42 23,38 17,30 19,21" fill="#4f4842" />
           <polygon points="35,19 45,21 47,30 41,38 32,42 35,30" fill="#403a35" />
-          {/* Tapered muzzle & nose */}
-          <polygon points="25.5,29 38.5,29 36.8,39.5 32,41.5 27.2,39.5" fill="#38322e" />
+          {/* Lighter grey muzzle, cheek ruff and nose */}
+          <polygon points="25.5,28.5 38.5,28.5 36.8,39.5 32,42 27.2,39.5" fill="#7d766e" />
           <polygon points="29,34.5 35,34.5 32,37.8" fill="#191615" />
+          <polygon points="18,31 24,33 22.5,38 18.8,35.6" fill="#6c655e" />
+          <polygon points="46,31 40,33 41.5,38 45.2,35.6" fill="#605a54" />
           {/* Old diagonal scars */}
           <line x1="22.5" y1="20" x2="28.2" y2="29.5" stroke="#9c8679" strokeWidth="1.5" />
           <line x1="39" y1="32" x2="43.5" y2="35" stroke="#8c776b" strokeWidth="1.1" />
-          {/* Tired, distinctly HUMAN eyes */}
-          <rect x="23.2" y="25" width="5.4" height="2.8" fill="#e8dfd2" />
-          <rect x="35.4" y="25" width="5.4" height="2.8" fill="#e8dfd2" />
-          <rect x="25" y="25" width="2.4" height="2.8" fill="#574536" />
-          <rect x="36.6" y="25" width="2.4" height="2.8" fill="#574536" />
-          <rect x="25.5" y="25.4" width="0.8" height="0.8" fill="#fff" />
-          <rect x="37.1" y="25.4" width="0.8" height="0.8" fill="#fff" />
-          {/* Heavy weary brows */}
-          <line x1="22.5" y1="24" x2="29" y2="22.8" stroke="#24201d" strokeWidth="1.6" />
-          <line x1="35" y1="22.8" x2="41.5" y2="24" stroke="#24201d" strokeWidth="1.6" />
+          {/* Amber-yellow wolf eyes */}
+          <polygon points="22.8,26.4 28.6,24.8 28.2,27.8 23.6,28.2" fill="#f0b63c" />
+          <polygon points="35.4,24.8 41.2,26.4 40.4,28.2 35.8,27.8" fill="#f0b63c" />
+          <rect x="25.4" y="25.4" width="1.5" height="2.4" rx="0.5" fill="#231a0d" />
+          <rect x="37.1" y="25.4" width="1.5" height="2.4" rx="0.5" fill="#231a0d" />
+          <rect x="25.7" y="25.7" width="0.7" height="0.7" fill="#fff7d6" />
+          <rect x="37.4" y="25.7" width="0.7" height="0.7" fill="#fff7d6" />
+          {/* Heavy tired brows */}
+          <line x1="22.5" y1="24" x2="29" y2="23.4" stroke="#24201d" strokeWidth="1.6" />
+          <line x1="35" y1="23.4" x2="41.5" y2="24" stroke="#24201d" strokeWidth="1.6" />
         </>
       )}
 
@@ -289,21 +313,27 @@ export const Portrait: React.FC<{
           {/* Subtle exchange arcs */}
           <path d="M12 36A21 21 0 0 1 28 11" fill="none" stroke="#89e0b8" strokeWidth="1" opacity="0.4" />
           <path d="M52 28A21 21 0 0 1 36 53" fill="none" stroke="#c9a68b" strokeWidth="1" opacity="0.36" />
-          <path d="M18 64L22 41H42L46 64Z" fill="#5e707a" />
+          {/* Dark under-shirt, white cropped jacket and dark shoulder straps (no goggles) */}
+          <path d="M18 64L22 41H42L46 64Z" fill="#3a464f" />
           <rect x="28.5" y="42" width="7" height="16" fill="#cfd8dc" />
-          <rect x="28.8" y="36" width="6.4" height="6" fill="#d8dad6" />
+          <path d="M20 64L23.5 40H28L26 56H20Z" fill="#e9e8e2" />
+          <path d="M44 64L40.5 40H36L38 56H44Z" fill="#d3d2cc" />
+          <rect x="27.4" y="41" width="3" height="17" fill="#2f3a42" />
+          <rect x="35.6" y="41" width="3" height="17" fill="#2f3a42" />
+          <rect x="26.4" y="40.6" width="4.4" height="2.4" fill="#4a5761" />
+          <rect x="35.2" y="40.6" width="4.4" height="2.4" fill="#4a5761" />
+          <rect x="28.8" y="36" width="6.4" height="6" fill="#c3c8ca" />
           <line x1="28.5" y1="39.2" x2="35.5" y2="39.2" stroke="#6f7e87" strokeWidth="1.1" />
           <polygon points="32,16.5 40.2,22 40.6,29.5 37.6,35.5 32,38.8 26.4,35.5 23.4,29.5 23.8,22" fill="#e6e4de" />
-          <polygon points="34.5,24 40.6,29.5 37.6,35.5 32,38.8 33.2,30.5" fill="#c9cecf" />
-          {/* Subtle mechanical panel seams & tiny temple pins */}
+          <polygon points="34.5,24 40.5,27 37.6,33.5 32,37 33.2,28.5" fill="#c9cecf" />
+          {/* Subtle mechanical panel seams on the cheeks */}
           <line x1="23.8" y1="30" x2="27.8" y2="31.4" stroke="#75848c" strokeWidth="0.9" />
           <line x1="40.2" y1="30" x2="36.2" y2="31.4" stroke="#75848c" strokeWidth="0.9" />
-          <circle cx="24.2" cy="25.8" r="0.9" fill="#6f7e87" />
-          <circle cx="39.8" cy="25.8" r="0.9" fill="#6f7e87" />
+          {/* Dark hair with no goggles on the head */}
           <polygon points="22.4,25.5 23.8,16 32,13 40.2,16 41.6,25.5 32,20.5" fill="#4a555e" />
-          {/* Luminous eyes */}
-          <rect x="26.2" y="26.2" width="4.2" height="2.8" fill="#89e0b8" />
-          <rect x="33.6" y="26.2" width="4.2" height="2.8" fill="#89e0b8" />
+          {/* Bright blue glowing eyes */}
+          <rect x="26.2" y="26.2" width="4.2" height="2.8" fill="#74cfff" />
+          <rect x="33.6" y="26.2" width="4.2" height="2.8" fill="#74cfff" />
           <rect x="27.2" y="26.7" width="1.2" height="1.2" fill="#fff" />
           <rect x="34.6" y="26.7" width="1.2" height="1.2" fill="#fff" />
           <line x1="29.8" y1="34" x2="34.2" y2="34" stroke="#5d6b73" strokeWidth="1" />
@@ -316,38 +346,56 @@ export const Portrait: React.FC<{
           {/* Offset projected self-shadow on wall behind her */}
           <path d="M27 64L32 39H54L58 64Z" fill="#10121a" opacity="0.65" />
           <circle cx="43" cy="26" r="10" fill="#10121a" opacity="0.6" />
-          {/* Practical canvas jacket + paint flecks */}
-          <path d="M15 64L20 39H42L47 64Z" fill="#485e70" />
-          <rect x="27.5" y="40" width="7" height="24" fill="#dfd8ca" />
+          {/* Cream rolled-sleeve shirt under dark bib overalls with paint stains. No bow or arrow. */}
+          <path d="M15 64L20 39H42L47 64Z" fill="#e6dcc8" />
+          <path d="M21 64L22.5 41H41.5L43 64Z" fill="#2f3a44" />
+          <rect x="24.4" y="40" width="3.2" height="12" fill="#2f3a44" />
+          <rect x="36.4" y="40" width="3.2" height="12" fill="#26303a" />
+          <rect x="27.5" y="40" width="7" height="6" fill="#e6dcc8" />
           <circle cx="22.5" cy="49" r="2.1" fill="#c97b63" />
-          <circle cx="37.5" cy="53" r="1.8" fill="#e0b263" />
+          <circle cx="38.5" cy="54" r="1.8" fill="#e0b263" />
+          <circle cx="33" cy="58" r="1.6" fill="#c97b63" opacity="0.8" />
           <rect x="28" y="34.5" width="6.2" height="5" fill="#d1b69f" />
           <polygon points="31,15.5 39.5,21.5 40,28.5 37,34.5 31,37.8 25,34.5 22,28.5 22.5,21.5" fill="#ecd5c0" />
           <polygon points="33.5,23 40,28.5 37,34.5 31,37.8 32.2,30" fill="#d1b69f" />
-          <polygon points="20.5,28 21.5,14.5 31,11.5 40.5,14.5 41.8,28 36.5,20.5 29.5,19 24.5,21.5" fill="#6e4434" />
+          {/* Short dark bob */}
+          <polygon points="20.5,28 21.5,14.5 31,11.5 40.5,14.5 41.8,28 36.5,20.5 29.5,19 24.5,21.5" fill="#2a2220" />
+          {/* Blue eyes */}
           <rect x="25.5" y="25.5" width="4" height="2.5" fill="#f7f4ee" />
           <rect x="32.5" y="25.5" width="4" height="2.5" fill="#f7f4ee" />
-          <rect x="26.4" y="25.5" width="2.3" height="2.5" fill="#2d241f" />
-          <rect x="33.3" y="25.5" width="2.3" height="2.5" fill="#2d241f" />
+          <rect x="26.4" y="25.5" width="2.3" height="2.5" fill="#3d6fa8" />
+          <rect x="33.3" y="25.5" width="2.3" height="2.5" fill="#3d6fa8" />
           <circle cx="36.2" cy="30.8" r="1.4" fill="#c97b63" opacity="0.78" />
-          {/* Paint-stained hand near corner */}
-          <circle cx="43.5" cy="50" r="3.4" fill="#ecd5c0" />
-          <circle cx="44.2" cy="50.5" r="1.6" fill="#c97b63" />
+          {/* Paint-stained hand and small sketchbook (no bow) */}
+          <rect x="41" y="45" width="8.5" height="10.5" fill="#e9e2d2" stroke="#4a3f3a" strokeWidth="1" />
+          <line x1="43" y1="48" x2="47.5" y2="48" stroke="#8a7f72" strokeWidth="0.8" />
+          <line x1="43" y1="50.6" x2="47.5" y2="50.6" stroke="#8a7f72" strokeWidth="0.8" />
+          <circle cx="42.5" cy="55" r="2.8" fill="#ecd5c0" />
+          <circle cx="42.8" cy="55.4" r="1.3" fill="#c97b63" />
         </>
       )}
 
       {id === 'caroline' && (
         <>
           <rect width="64" height="64" fill="#1b1a18" />
-          {/* Plain dark wool coat + natural woven shawl */}
-          <path d="M13 64L19 39H45L51 64Z" fill="#3d3a35" />
-          <polygon points="15,41 32,37 49,41 43,55 32,58 21,55" fill="#6e6a62" />
-          {/* Loose flowing white hair */}
-          <polygon points="16.5,51 18,16 32,10 46,16 47.5,51 40,46 40,22 24,22 24,46" fill="#d4d0c8" />
+          {/* Brown cardigan and shawl over a grey-teal top, long tan skirt */}
+          <path d="M13 64L19 39H45L51 64Z" fill="#b89b72" />
+          <path d="M15 59L19 39H45L49 59Z" fill="#6b4a35" />
+          <polygon points="27,39 32,36.5 37,39 35.5,59 28.5,59" fill="#6f8a86" />
+          <polygon points="15,41 24,37 32,39 40,37 49,41 44,47 32,44 20,47" fill="#7d5a42" />
+          {/* Brown shoulder bag with strap across the chest */}
+          <line x1="20" y1="42" x2="44" y2="58" stroke="#4a3222" strokeWidth="2.2" />
+          <rect x="40" y="52" width="11" height="10" rx="1.5" fill="#7a5334" stroke="#4a3222" strokeWidth="1" />
+          <path d="M40.6 54.4Q45.5 51.6 50.4 54.4" fill="none" stroke="#4a3222" strokeWidth="1" />
+          {/* White hair pulled back */}
+          <polygon points="19.5,30 20.5,15.5 32,10.5 43.5,15.5 44.5,30 40,21 32,17.5 24,21" fill="#dcd9d1" />
+          <ellipse cx="32" cy="11.4" rx="6" ry="3" fill="#c9c5bb" />
           <rect x="28.5" y="34" width="7" height="5" fill="#b39982" />
           <polygon points="32,15 40.5,21 41,28 38,34.2 32,37.8 26,34.2 23,28 23.5,21" fill="#cfb69f" />
           <polygon points="34.5,22 41,28 38,34.2 32,37.8 33.2,29.5" fill="#b59a84" />
-          <polygon points="20.5,28 21.5,14.5 32,10.5 42.5,14.5 43.5,28 38.5,19.8 32,17 25.5,19.8" fill="#e6e3db" />
+          {/* Simple necklace at the collar */}
+          <path d="M27.8 39.4Q32 43 36.2 39.4" fill="none" stroke="#c9b78e" strokeWidth="0.9" />
+          <circle cx="32" cy="43.2" r="1.1" fill="#b7d6d0" />
           {/* Deep-set calm eyes & gentle weathered lines */}
           <rect x="25.6" y="24.8" width="4.4" height="2.0" fill="#ebe7e0" />
           <rect x="34" y="24.8" width="4.4" height="2.0" fill="#ebe7e0" />
@@ -357,6 +405,10 @@ export const Portrait: React.FC<{
           <line x1="34" y1="23.2" x2="38.7" y2="23.2" stroke="#9e998f" strokeWidth="1.2" />
           <path d="M26.5 29.5L28 32.5M37.5 29.5L36 32.5" stroke="#856b56" strokeWidth="0.8" opacity="0.55" />
           <line x1="29.2" y1="33.2" x2="34.8" y2="33.2" stroke="#5c4b3f" strokeWidth="1.15" />
+          {/* Wrinkled hand holding a dark walking stick */}
+          <line x1="53" y1="43" x2="54.5" y2="64" stroke="#2e241c" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M49.5 44Q53 40.5 56.5 44" fill="none" stroke="#2e241c" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="52.4" cy="44.4" r="3" fill="#cfb69f" />
         </>
       )}
 

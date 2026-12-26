@@ -917,7 +917,7 @@ export function buildWorld(): WorldData {
       talkedCount: 0,
       facing: 0,
       hiddenWhenUnlocked: 'yu',
-      coatColor: '#1c1e23',
+      coatColor: '#ecebe4',
       accentColor: '#d8d6cf',
     },
     {
@@ -976,8 +976,8 @@ export function buildWorld(): WorldData {
       dialogueId: 'npc_tessa',
       talkedCount: 0,
       facing: 0.2,
-      coatColor: '#4a3f52',
-      accentColor: '#c9a7d8',
+      coatColor: '#2f3a44',
+      accentColor: '#e6dcc8',
     },
     {
       id: 'npc_julian',
@@ -991,8 +991,8 @@ export function buildWorld(): WorldData {
       dialogueId: 'npc_julian',
       talkedCount: 0,
       facing: -0.3,
-      coatColor: '#3a4250',
-      accentColor: '#a9c7d6',
+      coatColor: '#2a323e',
+      accentColor: '#7689a1',
     },
     {
       id: 'npc_milo',
@@ -1006,8 +1006,8 @@ export function buildWorld(): WorldData {
       dialogueId: 'npc_milo',
       talkedCount: 0,
       facing: 2.0,
-      coatColor: '#3f5a44',
-      accentColor: '#a8d8b0',
+      coatColor: '#e9e8e2',
+      accentColor: '#74cfff',
     },
   ];
 

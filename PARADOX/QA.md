@@ -1,7 +1,31 @@
 # PARADOX 2D — QA Report
 
-Date: 24 December 2026. Build: PARADOX 2D pixel build, `package.json` name
-`paradox-2d`.
+Date: 24 December 2026 (Phase 1/2 passes), 26 December 2026 (Phase 2 comprehensive
+audit). Build: PARADOX 2D pixel build, `package.json` name `paradox-2d`.
+
+## 0. Phase 2 comprehensive audit (26 December 2026)
+
+The full audit report is in [`AUDIT_PHASE2.md`](AUDIT_PHASE2.md). Quick summary:
+
+- **Automated:** `npx tsc --noEmit` exit 0; `npm run build` exit 0, single-file
+  `dist/index.html` 789.26 kB (231.40 kB gzip). No automated test framework
+  exists in `PARADOX/package.json` (scripts: dev, build, preview).
+- **Browser (cloud Chromium, Playwright, 1280 × 720):** passed for movement,
+  character switching, combat basics, shop / equipment / upgrade / quest reward
+  once-only, all four dungeon entrances and exits, save/load round trip, and
+  save failure handling. Two defects were found and fixed during testing:
+  hidden NPC name tags still drawn for unlocked characters, and the unreadable-
+  save lock being cleared by the fresh-session fallback. Both were re-tested.
+- **Cloud performance:** 60 fps idle at low / medium / high quality and during a
+  six-enemy combat stress at high quality; canvas 1280 × 720, pixel grid
+  640 × 360 block 2 at high; JS heap 32.4 / 91.2 / 175.5 MB after switching low /
+  medium / high, 184.9 MB after combat; no console errors or warnings.
+- **Not re-tested in Phase 2:** full elite boss fights and boss rewards, dungeon
+  traps and enemy encounters, perfect-evade as a distinct outcome, audio output,
+  real low-end hardware, mobile / touch layouts.
+- **Character canon:** corrected; see `CHARACTERS.md` and `AUDIT_PHASE2.md`.
+  Evidence screenshots: `qa/phase2-*.png` (27 files).
+- **Final assessment:** CONDITIONAL PASS.
 
 ## 1. Automated checks
 
@@ -132,7 +156,7 @@ controls were not changed.
 | `npx tsc --noEmit` after the renderer swap | Pass, exit 0 |
 | Inventory character preview, Jon | Black leather biker jacket open over a black shirt, silver zips and buckle, silver pendant, black cargo trousers |
 | Inventory character preview, Vivian | Dark skin, black locs, gold hoops, cream puff sleeves, black vest with gold buttons, gold necklace and chain belt, black skirt with gold hem |
-| Inventory character preview, Yu | Black high-collar tunic with frog-clasp buttons, dark sash with a hanging tail, baggy black trousers, key at the waist |
+| Inventory character preview, Yu | **Superseded in Phase 2:** this earlier row showed the black outfit. Yu is now white: white high-collar tunic with brass frog-clasp buttons, white sash, baggy white trousers and a grey key at the waist (see `phase2-catalogue-yu.png`, `phase2-inventory-yu.png`) |
 | HUD name plate and portrait for the three | Portrait icon matches the new look; name, HP and domain text unchanged |
 | World sprites, all three switched in the Still Quarter | New outfits render at 640 × 360 grid, block 2, 60 fps, no page errors |
 | World NPC `npc_vivian` at coast (2400, 3420), fresh save, Jon active | New model: dark skin, black locs, cream sleeves, gold accents; prompt `Speak to Vivian Smith` |

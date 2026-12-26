@@ -1,4 +1,5 @@
 import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
+import { drawCatalogueCharacter } from './characterCatalogueRenderer';
 import { labelState } from './labelState';
 import { PLAYABLE_CHARACTERS } from './characters';
 import {
@@ -418,9 +419,28 @@ export class ParadoxRenderer {
         case DrawKind.Site:
           this.drawAnomalySite(ctx, sites[d.idx], state.time, isLow);
           break;
-        case DrawKind.Npc:
-          drawNpc(ctx, npcs[d.idx], state.time, q, shadowSlip, state.phase !== 'title');
+        case DrawKind.Npc: {
+          const n = npcs[d.idx];
+          // Catalogue characters in the world (Julian, Milo, Tessa) use the same
+          // approved model as the roster preview so their look never drifts.
+          if (n.characterId === 'julian' || n.characterId === 'milo' || n.characterId === 'tessa') {
+            drawCatalogueCharacter(ctx, {
+              id: n.characterId,
+              x: n.x,
+              y: n.y,
+              facing: n.facing,
+              time: state.time,
+              anim: 'idle',
+              animProgress: 0,
+              expression: 'observant',
+              quality: q,
+            });
+            if (!labelState.suppressInWorld) drawNpcLabel(ctx, n, state.time, state.phase !== 'title');
+          } else {
+            drawNpc(ctx, n, state.time, q, shadowSlip, state.phase !== 'title');
+          }
           break;
+        }
         case DrawKind.Enemy: {
           const en = enemies[d.idx];
           const lodFar = Math.hypot(en.x - camX, en.y - camY) > 560;
@@ -705,6 +725,8 @@ export class ParadoxRenderer {
       }
       const showTags = state.phase !== 'title';
       for (const n of state.world.npcs) {
+        if (n.hiddenWhenUnlocked && state.unlockedChars.has(n.hiddenWhenUnlocked)) continue;
+        if (n.hidden) continue;
         if (n.x < vl || n.x > vr || n.y < vt || n.y > vb) continue;
         drawNpcLabel(ctx, n, state.time, showTags);
       }

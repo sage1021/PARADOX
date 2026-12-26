@@ -57,10 +57,11 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
 - **Domain:** Emptiness
 - **In the 2D build:** Playable story character (`2`). Ability: Irrelevance.
   Attack: Hollow Sweep. Passive: Unbound Key.
-- **Look (sheet):** Young man with short black hair. Black high-collar tunic
-  with Chinese frog-clasp buttons down the chest, a dark sash belt at the waist.
-  Baggy black trousers. Dark boots. Black fingerless gloves. No ornament.
-- **In-game palette:** coat `#1c1e23`, inner `#3a2f27`, hair `#131419`, skin
+- **Look (canon):** Young man with short black hair. **White** high-collar tunic
+  with Chinese frog-clasp buttons down the chest, a white sash belt at the waist.
+  Baggy white trousers. Pale boots. Pale gloves. No ornament. The clothing must
+  stay white; the black-clothing version is retired.
+- **In-game palette:** coat `#ecebe4`, inner `#d8d4c8`, hair `#131419`, skin
   `#e5d4c3`, eyes `#3b414a`, accent `#d8d6cf`.
 - **Equipment:** hand band, draped garment, keepsake key.
 
@@ -94,7 +95,7 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
   scarf wrapped around the neck with one long end hanging down the chest. Cream
   shirt under a brown sleeveless vest with shoulder straps. Brown belt with a
   pouch. Dark gloves. Baggy brown trousers. Brown boots.
-- **In-game fields:** coat `#a87d42`, accent `#e0b263`.
+- **In-game fields:** accent `#e0b263`, secondary `#9c7848`.
 - **Dialogue / quest note:** Speaks through temporal echoes; full playable kit
   is reserved for a later stage.
 
@@ -109,7 +110,7 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
 - **Look (sheet):** Pale man with wavy dark hair and a serious face. Long dark
   navy-charcoal coat with a high collar over a black shirt. Dark trousers and
   black boots. Dark gloves. Carries a small closed notebook in both hands.
-- **In-game fields:** coat `#3a4250`, accent `#a9c7d6`.
+- **In-game fields:** accent `#8d9cb0`, secondary `#cfd6e0`.
 - **Equipment (catalogue):** Split-Edge Shortblade.
 
 ### 6. Mera
@@ -148,10 +149,11 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
   2320, 1420), titled The Fragment Keeper. Appears in a character quest and the
   canopy records.
 - **Look (sheet):** Android boy with an early-teen build and dark hair. Bright
-  blue glowing eyes. White cropped jacket with dark shoulder straps over a dark
-  under-shirt. Dark shorts with a belt. Exposed silver mechanical arms and legs
-  with dark joints. Grey-silver boots.
-- **In-game fields:** coat `#3f5a44`, accent `#a8d8b0`.
+  blue glowing eyes. **No goggles** on the head, in models, portraits or previews.
+  White cropped jacket with dark shoulder straps over a dark under-shirt. Dark
+  shorts with a belt. Exposed silver mechanical arms and legs with dark joints.
+  Grey-silver boots.
+- **In-game fields:** accent `#89c4a6`, secondary `#9fb0ba`.
 
 ### 9. Tessa Gibbins
 
@@ -163,8 +165,8 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
   unfinished easel clue and the hidden-door chain.
 - **Look (sheet):** Teenage girl with a short dark bob and blue eyes. Cream
   shirt with rolled sleeves under dark bib overalls with paint stains in blue
-  and orange. Dark gloves. Holds a sketchbook. Dark boots.
-- **In-game fields:** coat `#4a3f52`, accent `#c9a7d8`.
+  and orange. Dark gloves. Holds a sketchbook. **No bow and arrow.** Dark boots.
+- **In-game fields:** accent `#c97b63`, secondary `#546b80`.
 
 ### 10. Ma Caroline
 
@@ -175,9 +177,47 @@ This order matches `PARADOX_CATALOGUE` index 1 to 10 and `ROSTER_ORDER`:
   Preview rig only; in-world appearance and gameplay kit pending a later stage.
 - **Look (sheet):** Elderly woman with white hair pulled back and a lined face.
   Brown cardigan and shawl over a grey-teal top. Long tan skirt. Brown shoulder
-  bag with a strap across the chest. Simple dark shoes. Holds a dark walking
-  stick. No ornamental magic.
+  bag with a strap across the chest. A necklace at the collar. Simple dark
+  shoes. Holds a dark walking stick in one hand. No ornamental magic.
 - **In-game fields:** accent `#cfc9bc`, secondary `#5c5953`.
+
+## Phase 2 canon audit notes
+
+- **Jon Lee Han:** clothing stays black (jacket, shirt, trousers, boots). Hair,
+  face, zips, pendant and gloves are unchanged.
+- **Vivian Smith:** a Black woman with dark skin and black locs. Skin, hair and
+  outfit are unchanged.
+- **Mera:** dark-skinned woman in a royal-blue off-the-shoulder **gown** with
+  gold trim, gold chain belt and gold-patterned hem. The model and portrait now
+  match the gown (the earlier ivory column dress and pale skin were wrong).
+- **Eelder Myrin:** a **wolf**, not a human. Dark grey fur, lighter grey muzzle
+  and chest, amber-yellow wolf eyes, brown hooded cloak.
+- **Milo:** no goggles exist in any 2D model, portrait or preview.
+- **Tessa Gibbins:** no bow and arrow exists anywhere in the 2D build. She
+  carries a sketchbook.
+- **Ma Caroline:** brown bag, necklace and walking stick are drawn in the
+  catalogue model and portrait.
+- **Boris:** is not present in the 2D build (`PARADOX/`). No model, portrait,
+  NPC or document in this folder references Boris. Nothing was added or changed.
+- **World NPCs:** Julian, Milo and Tessa now draw with the same catalogue model
+  that the roster preview uses, so their look matches their portraits.
+
+### Where character appearance data lives
+
+- `src/game/characters.ts` holds the canonical names, titles, `visualNotes`,
+  accent colours and equipment for all ten catalogue entries. Textual identity
+  is read from here by the Codex, roster, inventory and catalogue panel.
+- `src/game/characterCatalogueRenderer.ts` draws every catalogue entry from
+  one `id`-keyed model. The Codex system tab, the inventory preview and the
+  world NPCs for Julian, Milo and Tessa all call this one renderer.
+- `src/components/Portraits.tsx` draws HUD and dialogue portraits, keyed by
+  character id, from the same canon descriptions.
+- `src/game/characterModels.ts` draws the three playable characters in the
+  world and in the inventory preview. `src/game/world.ts` holds the matching
+  NPC palette for each world NPC.
+- The reference image `assets/characters/character-sheet.png` still shows Yu
+  in black. The project owner's written direction (Yu must be white) overrides
+  the sheet for Yu; the sheet remains the reference for the other nine.
 
 ## Rules for future work
 

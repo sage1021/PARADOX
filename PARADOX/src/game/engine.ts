@@ -85,6 +85,8 @@ import {
 } from './world';
 
 const SAVE_KEY = 'paradox_evolution_save_v2';
+const SAVE_VERSION = 2;
+const SAVE_BACKUP_KEY = 'paradox_evolution_save_v2_unreadable_backup';
 const QUALITY_KEY = 'paradox_evolution_quality_v2';
 const POP_DENSITY_KEY = 'paradox_population_density_v1';
 const POP_SMALL_TALK = ['…', 'Hm.', 'Aye.', 'Cold tonight.', 'Not yet.', 'True.'];
@@ -93,6 +95,11 @@ const MAX_PROJECTILES = 48;
 const MAX_SLASHES = 12;
 const MAX_PARTICLES = 140;
 const MAX_TEXTS = 24;
+
+/** True for plain JSON objects (not null, not an array). Used to validate saves. */
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
 
 export class ParadoxEngine {
   private canvas: HTMLCanvasElement;
@@ -237,6 +244,8 @@ export class ParadoxEngine {
   private toasts: Array<ToastMessage & { timer: number }> = [];
   private toastSeq = 0;
   private hasSave = false;
+  /** Set when Continue could not read an existing save; blocks autosave until the player starts a new game on purpose. */
+  private saveLockedByUnreadable = false;
 
   constructor(canvas: HTMLCanvasElement, onSnapshot: (snap: HudSnapshot) => void) {
     this.canvas = canvas;
@@ -400,8 +409,9 @@ export class ParadoxEngine {
 
   // === PUBLIC UI ACTIONS ===
 
-  public startNewGame(): void {
+  public startNewGame(persist = true): void {
     audio.unlock();
+    this.saveLockedByUnreadable = false;
     this.world = buildWorld();
     this.interior = { activeId: null, returnX: 2400, returnY: 2515, returnRegion: 'settlement' };
     this.chars = createInitialCharacters();
@@ -446,13 +456,27 @@ export class ParadoxEngine {
     this.showBanner('settlement');
     this.showIntroCard('jon');
     this.openDialogue('opening', buildOpeningDialogue());
-    this.saveGame();
+    if (persist) this.saveGame();
+    else this.emitSnapshot();
   }
 
   public continueGame(): void {
     audio.unlock();
     if (!this.loadGame()) {
-      this.startNewGame();
+      // Never silently overwrite an existing save that could not be read.
+      // Keep a copy under a backup key, start a fresh state without saving,
+      // and let the player know why.
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) localStorage.setItem(SAVE_BACKUP_KEY, raw);
+      } catch {
+        // storage unavailable; nothing to back up
+      }
+      this.startNewGame(false);
+      // Set after startNewGame, which clears the lock for a deliberate New Game.
+      this.saveLockedByUnreadable = true;
+      this.addToast('Save Could Not Be Read', 'A backup was kept. Starting a fresh session.', '#e07a68');
+      this.emitSnapshot();
       return;
     }
     this.phase = 'playing';
@@ -769,6 +793,18 @@ export class ParadoxEngine {
       if (!st.stabilized && st.active) {
         st.active = false;
         this.world.enemies = this.world.enemies.filter((e) => e.siteId !== st.id);
+      }
+    }
+    // Send any ordinary enemy that crossed a region border back to its home post.
+    for (const en of this.world.enemies) {
+      if (en.isElite || en.siteId || en.dead) continue;
+      if (getRegionAt(en.x, en.y) !== getRegionAt(en.homeX, en.homeY)) {
+        en.x = en.homeX;
+        en.y = en.homeY;
+        en.vx = 0;
+        en.vy = 0;
+        en.awareness = 0;
+        en.state = 'idle';
       }
     }
     updateLoadedRegions(this.world, this.playerX, this.playerY, this.getStreamMargin());
@@ -1584,6 +1620,7 @@ export class ParadoxEngine {
       onDamagePlayer: (dmg, srcX) => this.damagePlayer(dmg, srcX),
       onPlayCharge: () => audio.playEnemyCharge(),
       resolveCollision: (x, y, rad) => this.resolveCollisions(x, y, rad, false),
+      sameRegion: (x1, y1, x2, y2) => getRegionAt(x1, y1) === getRegionAt(x2, y2),
     });
 
     this.updateProjectiles(dt);
@@ -3620,6 +3657,7 @@ export class ParadoxEngine {
   }
 
   private saveGame(): void {
+    if (this.saveLockedByUnreadable) return;
     try {
       const charEquipment = {} as SaveData['charEquipment'];
       for (const id of PLAYABLE_ORDER) {
@@ -3689,80 +3727,129 @@ export class ParadoxEngine {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const d = JSON.parse(raw) as SaveData;
+      const parsed: unknown = JSON.parse(raw);
+      // --- Validation: a save that is not an object, or comes from a newer
+      // format than this build understands, is refused instead of half-loaded.
+      if (!isRecord(parsed)) return false;
+      if (typeof parsed.version === 'number' && parsed.version > SAVE_VERSION) return false;
+      const d = parsed;
+      const strArr = (v: unknown): string[] =>
+        Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+      const strSet = (v: unknown): Set<string> => new Set(strArr(v));
+      const num = (v: unknown, fallback: number, min = -Infinity, max = Infinity): number =>
+        typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+      const isPlayableId = (v: unknown): v is PlayableCharacterId =>
+        typeof v === 'string' && (PLAYABLE_ORDER as string[]).includes(v);
+
       this.world = buildWorld();
       this.chars = createInitialCharacters();
-      this.unlockedSet = new Set(d.unlockedChars?.length ? d.unlockedChars : ['jon']);
+      const savedUnlocked = strArr(d.unlockedChars).filter(isPlayableId);
+      this.unlockedSet = new Set<PlayableCharacterId>(savedUnlocked.length ? savedUnlocked : ['jon']);
+      this.unlockedSet.add('jon');
+      const savedEquipment = isRecord(d.charEquipment) ? d.charEquipment : {};
       for (const id of PLAYABLE_ORDER) {
         this.chars[id].unlocked = this.unlockedSet.has(id);
-        const savedEq = d.charEquipment?.[id];
-        if (savedEq) {
+        const savedEq = savedEquipment[id];
+        if (isRecord(savedEq)) {
           // Filter strictly by owner so equipment can never cross characters
-          const validOwned = savedEq.owned.filter((eid) => EQUIPMENT_CATALOG[eid]?.owner === id);
+          const validOwned = strArr(savedEq.owned).filter((eid) => EQUIPMENT_CATALOG[eid]?.owner === id);
           if (validOwned.length) this.chars[id].ownedEquipment = validOwned;
+          const equipped = isRecord(savedEq.equipped) ? savedEq.equipped : {};
           for (const slot of ['weapon', 'garment', 'keepsake'] as const) {
-            const eid = savedEq.equipped[slot];
-            if (eid && EQUIPMENT_CATALOG[eid]?.owner === id && this.chars[id].ownedEquipment.includes(eid)) {
+            const eid = equipped[slot];
+            if (typeof eid === 'string' && EQUIPMENT_CATALOG[eid]?.owner === id && this.chars[id].ownedEquipment.includes(eid)) {
               this.chars[id].equipped[slot] = eid;
             }
           }
         }
       }
-      this.activeChar = this.unlockedSet.has(d.activeChar) ? d.activeChar : 'jon';
-      this.playerX = d.playerX || 2400;
-      this.playerY = d.playerY || 2515;
+      this.activeChar = isPlayableId(d.activeChar) && this.unlockedSet.has(d.activeChar) ? d.activeChar : 'jon';
+      this.playerX = num(d.playerX, 2400, 200, WORLD_SIZE - 200);
+      this.playerY = num(d.playerY, 2515, 200, WORLD_SIZE - 200);
       this.cameraX = this.playerX;
       this.cameraY = this.playerY;
-      this.level = d.level || 1;
-      this.xp = d.xp || 0;
-      this.shards = d.shards ?? 35;
-      this.insight = d.insight || 0;
-      this.upgrades = d.upgrades || {};
-      this.flags = d.flags || {};
+      this.level = Math.floor(num(d.level, 1, 1, 999));
+      this.xp = num(d.xp, 0, 0, 1e9);
+      this.shards = num(d.shards, 35, 0, 1e9);
+      this.insight = Math.floor(num(d.insight, 0, 0, 1e6));
+      // Upgrades: keep only known ids with valid ranks
+      this.upgrades = {};
+      if (isRecord(d.upgrades)) {
+        for (const [uid, rank] of Object.entries(d.upgrades)) {
+          const def = UPGRADES.find((u) => u.id === uid);
+          if (def && typeof rank === 'number' && Number.isFinite(rank) && rank >= 1) {
+            this.upgrades[uid] = Math.min(def.maxRank, Math.floor(rank));
+          }
+        }
+      }
+      // Flags: keep boolean story flags and finite numeric dungeon counters only
+      this.flags = {};
+      if (isRecord(d.flags)) {
+        for (const [key, value] of Object.entries(d.flags)) {
+          if (typeof value === 'boolean') this.flags[key] = value;
+          else if (typeof value === 'number' && Number.isFinite(value)) {
+            (this.flags as unknown as Record<string, number>)[key] = value;
+          }
+        }
+      }
       // Interior encounters are re-created on entry, so drop their transient spawn markers.
       for (const key of Object.keys(this.flags)) {
         if (key.startsWith('dungeonSpawned_')) delete this.flags[key];
       }
-      this.trackedQuestId = d.trackedQuestId || 'q_main_1';
-      this.playTime = d.playTime || 0;
-      this.chapterCompleted = !!d.chapterCompleted;
-      this.discoveredChars = new Set(d.discoveredCharacters?.length ? d.discoveredCharacters : ['jon']);
+      this.trackedQuestId = typeof d.trackedQuestId === 'string' && d.trackedQuestId ? d.trackedQuestId : 'q_main_1';
+      this.playTime = num(d.playTime, 0, 0, 1e9);
+      this.chapterCompleted = d.chapterCompleted === true;
+      const savedDiscovered = strArr(d.discoveredCharacters);
+      this.discoveredChars = new Set<string>(savedDiscovered.length ? savedDiscovered : ['jon']);
       for (const id of this.unlockedSet) this.discoveredChars.add(id);
-      this.discoveredLore = new Set(d.discoveredLore || []);
+      this.discoveredLore = strSet(d.discoveredLore);
       this.sharedItems.clear();
-      for (const it of d.sharedItems || []) {
-        if (SHARED_ITEM_DEFS[it.id] && it.quantity > 0) this.sharedItems.set(it.id, it.quantity);
+      const savedItems = Array.isArray(d.sharedItems) ? d.sharedItems : [];
+      for (const it of savedItems) {
+        if (!isRecord(it) || typeof it.id !== 'string') continue;
+        const def = SHARED_ITEM_DEFS[it.id];
+        const qty = num(it.quantity, 0, 0, 999);
+        if (def && qty > 0) this.sharedItems.set(it.id, Math.min(def.maxStack * 99, Math.floor(qty)));
       }
-        for (const s of this.world.sites) if (d.stabilizedSites?.includes(s.id)) s.stabilized = true;
-        // Restore interior/dungeon flags
-        this.interior.activeId = null; // Always resume in overworld
-        // Rehydrate dungeon collections from flag-backed storage (no schema break)
-        for (const dungeon of DUNGEON_CATALOG) {
-          for (const col of dungeon.collectibles) {
-            if (this.flags[`dungeonCol_${dungeon.id}_${col.id}`]) col.collected = true;
-          }
-          for (const door of [...dungeon.doors, ...dungeon.exteriorDoors]) {
-            if (this.flags[`dungeonOpened_${dungeon.id}_${door.id}`] || this.flags[`doorOpened_${door.id}`]) door.opened = true;
-          }
-          for (const p of dungeon.puzzles) {
-            const saved = this.flags[`dungeonPuzzle_${dungeon.id}_${p.id}`];
-            if (typeof saved === 'number') p.state = saved;
+      const stabilized = strSet(d.stabilizedSites);
+      for (const s of this.world.sites) if (stabilized.has(s.id)) s.stabilized = true;
+      // Restore interior/dungeon flags
+      this.interior.activeId = null; // Always resume in overworld
+      // Rehydrate dungeon collections from flag-backed storage (no schema break)
+      for (const dungeon of DUNGEON_CATALOG) {
+        for (const col of dungeon.collectibles) {
+          if (this.flags[`dungeonCol_${dungeon.id}_${col.id}`]) col.collected = true;
+        }
+        for (const door of [...dungeon.doors, ...dungeon.exteriorDoors]) {
+          if (this.flags[`dungeonOpened_${dungeon.id}_${door.id}`] || this.flags[`doorOpened_${door.id}`]) door.opened = true;
+        }
+        for (const p of dungeon.puzzles) {
+          const saved = this.flags[`dungeonPuzzle_${dungeon.id}_${p.id}`];
+          if (typeof saved === 'number' && Number.isFinite(saved)) {
+            p.state = Math.min(p.maxStates - 1, Math.max(0, Math.floor(saved)));
           }
         }
-      for (const w of this.world.waystones) if (d.discoveredWaystones?.includes(w.id)) w.discovered = true;
-      for (const l of this.world.landmarks) if (d.discoveredLandmarks?.includes(l.id)) l.discovered = true;
+      }
+      const waystones = strSet(d.discoveredWaystones);
+      for (const w of this.world.waystones) if (waystones.has(w.id)) w.discovered = true;
+      const landmarks = strSet(d.discoveredLandmarks);
+      for (const l of this.world.landmarks) if (landmarks.has(l.id)) l.discovered = true;
       for (const r of this.world.records) if (this.discoveredLore.has(r.id)) { r.discovered = true; r.revealed = true; }
-      for (const t of this.world.treasures) if (d.collectedTreasures?.includes(t.id)) { t.collected = true; t.revealed = true; }
-      for (const sl of this.world.seals) if (d.openedSeals?.includes(sl.id)) sl.opened = true;
-      for (const pid of d.solvedPuzzles || []) this.world.solvedPuzzles.add(pid);
-      for (const c of this.world.chambers) if (d.discoveredChambers?.includes(c.id)) c.discovered = true;
+      const treasures = strSet(d.collectedTreasures);
+      for (const t of this.world.treasures) if (treasures.has(t.id)) { t.collected = true; t.revealed = true; }
+      const seals = strSet(d.openedSeals);
+      for (const sl of this.world.seals) if (seals.has(sl.id)) sl.opened = true;
+      for (const pid of strArr(d.solvedPuzzles)) this.world.solvedPuzzles.add(pid);
+      const chambers = strSet(d.discoveredChambers);
+      for (const c of this.world.chambers) if (chambers.has(c.id)) c.discovered = true;
       // Secret passages: discovered/opened state lives in flags (no save-schema change needed).
       for (const sec of this.world.secrets) {
         sec.discovered = !!this.flags[`secretFound_${sec.id}`];
         sec.opened = !!this.flags[`secretOpened_${sec.id}`];
       }
-      for (const n of this.world.npcs) n.talkedCount = d.talkedNpcs?.[n.id] ?? 0;
-      if (d.fogHex) decodeFog(d.fogHex, this.world.fog);
+      const talked = isRecord(d.talkedNpcs) ? d.talkedNpcs : {};
+      for (const n of this.world.npcs) n.talkedCount = Math.max(0, Math.floor(num(talked[n.id], 0, 0, 1e6)));
+      if (typeof d.fogHex === 'string' && /^[0-9a-fA-F]+$/.test(d.fogHex)) decodeFog(d.fogHex, this.world.fog);
       revealFogAt(this.world, this.playerX, this.playerY, 360);
       this.refreshStats(false);
       this.healAll();
@@ -3772,6 +3859,7 @@ export class ParadoxEngine {
         if (q.status === 'completed') this.rewardedQuests.add(q.id);
       }
       this.region = getRegionAt(this.playerX, this.playerY);
+      this.visitedRegions = new Set<RegionId>([this.region]);
       updateLoadedRegions(this.world, this.playerX, this.playerY, this.getStreamMargin());
       audio.setRegion(this.region);
       return true;

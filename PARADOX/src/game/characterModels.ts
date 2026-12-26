@@ -17,8 +17,8 @@ import { CharacterAnimState, EquipmentSlot, FacialExpression } from './types';
  * - Vivian Smith: dark skin, long black locs in a high ponytail, gold hoops and
  *   necklaces, cream puff-sleeve blouse, fitted black corset vest with gold
  *   buttons, long black skirt with a gold chain belt and gold embroidered hem.
- * - Yu Van Goh: black high-collar tunic with frog-clasp buttons, dark sash belt
- *   with hanging tails, baggy black trousers, dark boots, black fingerless gloves.
+ * - Yu Van Goh: white high-collar tunic with frog-clasp buttons, white sash belt
+ *   with hanging tails, baggy white trousers, pale boots and gloves. Short black hair is kept.
  *
  * Stats, equipment rules, rigs, animation poses and VFX are unchanged; only the
  * drawn outfits, skin and hair follow the sheet.
@@ -842,23 +842,25 @@ export function renderYuModel(
   const sway = pose.coatSway;
   const hasRing = eq.weapon === 'eq_yu_ring';
 
-  const tunicL = '#1c1e23';
-  const tunicR = '#121419';
-  const tunicHi = '#282c34';
-  const sash = '#3a2f27';
-  const sashSh = '#2a221c';
-  const sashHi = '#4d3f33';
-  const frog = '#8d7c65';
-  const frogHi = '#b3a084';
-  const glove = '#17191e';
+  // White clothing (canon): ivory lit planes and warm grey shaded planes so the
+  // silhouette still reads on pale ground.
+  const tunicL = '#ecebe4';
+  const tunicR = '#cfcabd';
+  const tunicHi = '#f8f6ef';
+  const sash = '#e2ded2';
+  const sashSh = '#bdb7a8';
+  const sashHi = '#f6f3ea';
+  const frog = '#9a7b45';
+  const frogHi = '#c9a86a';
+  const glove = '#d9d5ca';
   const skin = '#e5d4c3';
   const skinSh = '#cbb7a4';
 
-  // Baggy black trousers and dark boots
-  drawArticulatedLeg(ctx, -4.6, -20.5 + bob * 0.3, pose.leftLegSwing, pose.leftFootLift, 5.9, '#181a1f', '#0c0d10', pose.lookX, flash);
-  drawArticulatedLeg(ctx, 4.6, -20.5 + bob * 0.3, pose.rightLegSwing, pose.rightFootLift, 5.9, '#131519', '#0c0d10', pose.lookX, flash);
+  // Baggy white trousers and pale boots
+  drawArticulatedLeg(ctx, -4.6, -20.5 + bob * 0.3, pose.leftLegSwing, pose.leftFootLift, 5.9, '#e4e1d8', '#c4bfb2', pose.lookX, flash);
+  drawArticulatedLeg(ctx, 4.6, -20.5 + bob * 0.3, pose.rightLegSwing, pose.rightFootLift, 5.9, '#d3cec1', '#c4bfb2', pose.lookX, flash);
 
-  // Black tunic: lit left plane and shaded right plane, hem above the baggy trousers
+  // White tunic: lit left plane and shaded right plane, hem above the baggy trousers
   const hemY = -16.5 + bob * 0.3;
   ctx.fillStyle = flash ? '#fff' : tunicL;
   ctx.beginPath();
@@ -879,7 +881,7 @@ export function renderYuModel(
 
   if (!flash) {
     // Side vent and hem trim
-    ctx.strokeStyle = tunicHi;
+    ctx.strokeStyle = '#b9b3a4';
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(-9.2 + sway * 0.4, hemY);
@@ -892,7 +894,7 @@ export function renderYuModel(
   // Center placket with frog-clasp buttons (front view)
   const twist = pose.torsoTwist * 1.6;
   if (!pose.facingBack && !flash) {
-    ctx.fillStyle = '#21242b';
+    ctx.fillStyle = '#dedad0';
     ctx.beginPath();
     ctx.moveTo(-2.3 + twist * 0.5, -42 + bob);
     ctx.lineTo(2.3 + twist * 0.5, -42 + bob);
@@ -925,7 +927,7 @@ export function renderYuModel(
     }
   } else if (pose.facingBack && !flash) {
     // Centre back seam
-    ctx.strokeStyle = 'rgba(214, 210, 198, 0.14)';
+    ctx.strokeStyle = 'rgba(120, 112, 98, 0.28)';
     ctx.lineWidth = 1.0;
     ctx.beginPath();
     ctx.moveTo(0, -43 + bob);
@@ -971,7 +973,7 @@ export function renderYuModel(
 
   // Blank Key-Blank (smooth toothless metal key) hanging from the sash
   if (!flash && eq.keepsake === 'eq_yu_key') {
-    ctx.strokeStyle = '#d4d1c9';
+    ctx.strokeStyle = '#8c8678';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(7.4, -24.4 + bob, 1.8, 0, Math.PI * 2);
@@ -995,7 +997,7 @@ export function renderYuModel(
   // Neck
   drawNeck(ctx, -43.5 + bob, -53.5 + bob, 3.0, skin, skinSh, flash);
 
-  // Black sleeves with black fingerless gloves
+  // White sleeves with pale gloves
   drawArticulatedArm(ctx, -10.8, -40.8 + bob, pose.leftHandX, pose.leftHandY, 4.0, tunicL, glove, -1.4, flash, '#20232a');
   drawArticulatedArm(ctx, 10.8, -40.8 + bob, pose.rightHandX, pose.rightHandY, 4.0, tunicR, glove, 1.4, flash, '#20232a');
 

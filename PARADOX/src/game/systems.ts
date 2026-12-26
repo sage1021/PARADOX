@@ -431,6 +431,8 @@ export interface EnemyAIHooks {
   onDamagePlayer: (damage: number, srcX?: number) => void;
   onPlayCharge: () => void;
   resolveCollision: (x: number, y: number, radius: number) => { x: number; y: number };
+  /** Region check for the overworld; enemies do not chase across region borders. Optional for interior pools. */
+  sameRegion?: (x1: number, y1: number, x2: number, y2: number) => boolean;
 }
 
 function normAngleAI(a: number): number {
@@ -553,7 +555,8 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
       const speedFactor = pSpeed > 240 ? 1.3 : pSpeed > 120 ? 1.08 : 0.78;
       const baseRange = detectionRangeFor(en);
       const effectiveRange = baseRange * speedFactor;
-      const seesPlayer = dist < effectiveRange && h.canSee(en.x, en.y, h.playerX, h.playerY);
+      const sameRegion = h.sameRegion ? h.sameRegion(en.homeX, en.homeY, h.playerX, h.playerY) : true;
+      const seesPlayer = sameRegion && dist < effectiveRange && h.canSee(en.x, en.y, h.playerX, h.playerY);
       const facingDiff = Math.abs(normAngleAI(ang - en.facing));
       const facingFactor = facingDiff < 1.0 ? 1.0 : facingDiff < 2.2 ? 0.62 : 0.32;
 
@@ -623,7 +626,7 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
           }
         }
       } else if (en.state === 'chase' || en.state === 'flank') {
-        if (!en.isElite && Math.hypot(en.x - en.homeX, en.y - en.homeY) > 520 && dist > 360) {
+        if (!en.isElite && (!sameRegion || (Math.hypot(en.x - en.homeX, en.y - en.homeY) > 520 && dist > 360))) {
           en.state = 'patrol';
           en.awareness = Math.min(en.awareness, 0.3);
           en.patrolX = en.homeX;
