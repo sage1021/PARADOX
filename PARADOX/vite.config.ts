@@ -16,4 +16,9 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  server: {
+    // The preview hostname changes each time the workspace restarts.
+    // Allow the preview domains by suffix so any new address works.
+    allowedHosts: [".freebuff.site", ".agent37.app"],
+  },
 });
