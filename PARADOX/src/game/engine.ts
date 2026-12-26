@@ -85,8 +85,11 @@ import {
 } from './world';
 
 const SAVE_KEY = 'paradox_evolution_save_v2';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 const SAVE_BACKUP_KEY = 'paradox_evolution_save_v2_unreadable_backup';
+// Staging key: a new save is written here and verified before it replaces SAVE_KEY.
+// If a write is interrupted, the last valid primary save (or this verified copy) survives.
+const SAVE_PENDING_KEY = 'paradox_evolution_save_v3_pending';
 const QUALITY_KEY = 'paradox_evolution_quality_v2';
 const POP_DENSITY_KEY = 'paradox_population_density_v1';
 const POP_SMALL_TALK = ['…', 'Hm.', 'Aye.', 'Cold tonight.', 'Not yet.', 'True.'];
@@ -162,6 +165,8 @@ export class ParadoxEngine {
   private blocking = false;
   private lastBlockStart = -99;
   private counterWindow = 0;
+  public perfectEvadeCount = 0;
+  public normalDodgeCount = 0;
   private attackBuffer = 0;
   private playerDeathProgress = 0;
   private idleTime = 0;
@@ -766,11 +771,20 @@ export class ParadoxEngine {
   }
 
   public recoverAfterDefeat(): void {
+    // A defeat inside a dungeon resumes in the overworld. Pick the nearest waystone
+    // to the dungeon entrance, then leave the interior and clear its encounters.
+    const originX = this.interior.activeId ? this.interior.returnX : this.playerX;
+    const originY = this.interior.activeId ? this.interior.returnY : this.playerY;
+    if (this.interior.activeId) {
+      const dungeon = this.getActiveDungeon();
+      this.interior.activeId = null;
+      if (dungeon) this.despawnDungeonEnemies(dungeon.id);
+    }
     let best = this.world.waystones[0];
     let bestD = Infinity;
     for (const ws of this.world.waystones) {
       if (!ws.discovered) continue;
-      const d = Math.hypot(ws.x - this.playerX, ws.y - this.playerY);
+      const d = Math.hypot(ws.x - originX, ws.y - originY);
       if (d < bestD) {
         bestD = d;
         best = ws;
@@ -807,10 +821,20 @@ export class ParadoxEngine {
         en.state = 'idle';
       }
     }
+    this.region = getRegionAt(this.playerX, this.playerY);
+    this.visitedRegions.add(this.region);
+    audio.setRegion(this.region);
     updateLoadedRegions(this.world, this.playerX, this.playerY, this.getStreamMargin());
     this.phase = 'playing';
     this.addToast('Timeline Steadied', `Returned to ${best.name}`, '#d9ccb2');
     this.emitSnapshot();
+  }
+
+  /** Remove one dungeon's interior encounters and allow them to spawn fresh on the next entry. */
+  private despawnDungeonEnemies(dungeonId: string): void {
+    const prefix = `dng_${dungeonId}_`;
+    this.world.enemies = this.world.enemies.filter((e) => !e.id.startsWith(prefix));
+    delete this.flags[`dungeonSpawned_${dungeonId}`];
   }
 
   public advanceDialogue(): void {
@@ -1909,11 +1933,8 @@ export class ParadoxEngine {
       dy /= l;
     }
 
-    // Check Perfect Dodge timing (dodging right as a projectile or enemy attack approaches!)
-    const nearThreat =
-      this.projectiles.some((p) => p.active && p.owner === 'enemy' && Math.hypot(p.x - this.playerX, p.y - this.playerY) < 92) ||
-      this.zones.some((z) => z.owner === 'enemy' && z.life < 0.25 && Math.hypot(z.x - this.playerX, z.y - this.playerY) < z.maxRadius + 36) ||
-      this.world.enemies.some((e) => !e.dead && e.state === 'charge' && Math.hypot(e.x - this.playerX, e.y - this.playerY) < 110);
+    // Perfect evade: the dodge starts just before an enemy attack reaches the player.
+    const nearThreat = this.hasIncomingThreat();
 
     this.dashDirX = dx;
     this.dashDirY = dy;
@@ -1926,14 +1947,47 @@ export class ParadoxEngine {
     audio.playDodge(nearThreat);
 
     if (nearThreat) {
-      this.hitstopTimer = 0.04;
+      this.perfectEvadeCount++;
+      this.hitstopTimer = 0.055;
       this.counterWindow = 2.0; // next successful hit becomes a counterattack
       const rt = this.chars[this.activeChar];
       rt.abilityTimer = Math.max(0, rt.abilityTimer - 1.1);
       if (this.activeChar === 'jon') rt.pressure = Math.min(100, rt.pressure + 24);
-      this.spawnText(this.playerX, this.playerY - 54, 'EVADE!', '#e8e2d5', 1.08);
-      this.spawnBurst(this.playerX, this.playerY - 14, PLAYABLE_CHARACTERS[this.activeChar].accentColor, 10);
+      this.spawnText(this.playerX, this.playerY - 54, 'PERFECT EVADE', '#ffe8a6', 1.15);
+      this.spawnBurst(this.playerX, this.playerY - 14, '#ffe8a6', 14);
+      this.spawnBurst(this.playerX, this.playerY - 14, PLAYABLE_CHARACTERS[this.activeChar].accentColor, 8);
+    } else {
+      this.normalDodgeCount++;
     }
+  }
+
+  /** True only when an enemy attack is about to reach the player right now. */
+  private hasIncomingThreat(): boolean {
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const pr = this.projectiles[i];
+      if (!pr.active || pr.owner !== 'enemy') continue;
+      const dx = this.playerX - pr.x;
+      const dy = this.playerY - pr.y;
+      if (Math.hypot(dx, dy) > 92) continue;
+      if (dx * pr.vx + dy * pr.vy > 0) return true; // projectile is heading toward the player
+    }
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      if (z.owner !== 'enemy' || z.kind !== 'telegraph_circle' || z.triggered) continue;
+      if (z.life > 0.25) continue;
+      if (Math.hypot(this.playerX - z.x, this.playerY - z.y) <= z.maxRadius + 24) return true;
+    }
+    for (let i = 0; i < this.world.enemies.length; i++) {
+      const e = this.world.enemies[i];
+      if (e.dead || e.state === 'dying') continue;
+      const dx = this.playerX - e.x;
+      const dy = this.playerY - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const aimedAtPlayer = Math.cos(e.attackAngle) * (dx / d) + Math.sin(e.attackAngle) * (dy / d) > 0;
+      if (e.state === 'charge' && d < 110 && aimedAtPlayer) return true;
+      if (e.state === 'windup' && e.stateTimer <= 0.22 && d < 170 && aimedAtPlayer) return true;
+    }
+    return false;
   }
 
   private performAttack(): void {
@@ -3432,6 +3486,7 @@ export class ParadoxEngine {
     this.playerVx = 0;
     this.playerVy = 0;
     this.interior.activeId = null;
+    this.despawnDungeonEnemies(dungeon.id);
     this.cameraX = this.playerX;
     this.cameraY = this.playerY;
     this.scarfTrail.length = 0;
@@ -3492,9 +3547,10 @@ export class ParadoxEngine {
         }
       }
     }
-    // Return only enemies whose home lies inside current dungeon bounds
-    const b = getDungeonBounds(d);
-    return this.world.enemies.filter((e) => e.x >= b.minX - 40 && e.x <= b.maxX + 40 && e.y >= b.minY - 40 && e.y <= b.maxY + 40);
+    // Return only this dungeon's own encounters. Other dungeons reuse local
+    // room coordinates, so a bounds check would leak leftover enemies between dungeons.
+    const prefix = `dng_${d.id}_`;
+    return this.world.enemies.filter((e) => e.id.startsWith(prefix));
   }
 
   private checkDungeonRoomEntered(): void {
@@ -3652,8 +3708,36 @@ export class ParadoxEngine {
 
   // === SAVE / LOAD ===
 
+  /** A usable save is an object from this build or an older one (future versions are refused). */
+  private isUsableSaveRaw(raw: string | null): boolean {
+    if (!raw) return false;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!isRecord(parsed)) return false;
+      if (typeof parsed.version === 'number' && parsed.version > SAVE_VERSION) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Staged save from an interrupted write, only if it parses as a usable save. */
+  private readPendingSaveRaw(): string | null {
+    try {
+      const raw = localStorage.getItem(SAVE_PENDING_KEY);
+      return this.isUsableSaveRaw(raw) ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
   private checkSave(): boolean {
-    try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; }
+    try {
+      if (localStorage.getItem(SAVE_KEY)) return true; // primary exists (even if unreadable: Continue must offer recovery)
+      return !!this.readPendingSaveRaw();
+    } catch {
+      return false;
+    }
   }
 
   private saveGame(): void {
@@ -3670,8 +3754,19 @@ export class ParadoxEngine {
       // entrance position instead of the interior coordinates.
       const resumeX = this.interior.activeId ? this.interior.returnX : this.playerX;
       const resumeY = this.interior.activeId ? this.interior.returnY : this.playerY;
+      const characterStates: NonNullable<SaveData['characterStates']> = {};
+      for (const id of PLAYABLE_ORDER) {
+        const rt = this.chars[id];
+        const maxHp = Math.round(rt.maxHp);
+        const downed = rt.downed || rt.hp <= 0;
+        characterStates[id] = {
+          hp: downed ? 0 : Math.max(1, Math.min(maxHp, Math.round(rt.hp))),
+          maxHp,
+          downed,
+        };
+      }
       const data: SaveData = {
-        version: 2,
+        version: SAVE_VERSION,
         activeChar: this.activeChar,
         unlockedChars: Array.from(this.unlockedSet),
         playerX: Math.round(resumeX),
@@ -3715,17 +3810,46 @@ export class ParadoxEngine {
         playTime: this.playTime,
         chapterCompleted: this.chapterCompleted,
         discoveredCharacters: Array.from(this.discoveredChars),
+        characterStates,
       };
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      const payload = JSON.stringify(data);
+      // Never write a save that cannot be read back as a valid current-version record.
+      const verify = JSON.parse(payload) as unknown;
+      if (!isRecord(verify) || verify.version !== SAVE_VERSION || !isRecord(verify.characterStates)) return;
+      // Stage first, verify, then replace the primary save. A failure at any step
+      // leaves the previous primary save or the verified staging copy usable.
+      localStorage.setItem(SAVE_PENDING_KEY, payload);
+      if (localStorage.getItem(SAVE_PENDING_KEY) !== payload) return;
+      localStorage.setItem(SAVE_KEY, payload);
+      if (localStorage.getItem(SAVE_KEY) !== payload) return;
+      try { localStorage.removeItem(SAVE_PENDING_KEY); } catch { /* staging copy can stay */ }
       this.hasSave = true;
     } catch {
-      // ignore storage errors
+      // ignore storage errors (quota, unavailable storage, interrupted write)
     }
   }
 
   private loadGame(): boolean {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const primaryRaw = localStorage.getItem(SAVE_KEY);
+      let raw: string | null = null;
+      let recoveredFromPending = false;
+      if (primaryRaw) {
+        let primaryParsed: unknown = null;
+        try { primaryParsed = JSON.parse(primaryRaw); } catch { primaryParsed = null; }
+        if (isRecord(primaryParsed)) {
+          // A newer-format save is refused; never replace it with an older staged copy.
+          if (typeof primaryParsed.version === 'number' && primaryParsed.version > SAVE_VERSION) return false;
+          raw = primaryRaw;
+        } else {
+          // Primary is corrupt or partially written: use a verified staged copy if one exists.
+          raw = this.readPendingSaveRaw();
+          recoveredFromPending = !!raw;
+        }
+      } else {
+        raw = this.readPendingSaveRaw();
+        recoveredFromPending = !!raw;
+      }
       if (!raw) return false;
       const parsed: unknown = JSON.parse(raw);
       // --- Validation: a save that is not an object, or comes from a newer
@@ -3733,6 +3857,13 @@ export class ParadoxEngine {
       if (!isRecord(parsed)) return false;
       if (typeof parsed.version === 'number' && parsed.version > SAVE_VERSION) return false;
       const d = parsed;
+      if (recoveredFromPending) {
+        // Finish the interrupted write by promoting the verified staged copy.
+        try {
+          localStorage.setItem(SAVE_KEY, raw);
+          if (localStorage.getItem(SAVE_KEY) === raw) localStorage.removeItem(SAVE_PENDING_KEY);
+        } catch { /* keep playing from the staged copy */ }
+      }
       const strArr = (v: unknown): string[] =>
         Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
       const strSet = (v: unknown): Set<string> => new Set(strArr(v));
@@ -3852,7 +3983,8 @@ export class ParadoxEngine {
       if (typeof d.fogHex === 'string' && /^[0-9a-fA-F]+$/.test(d.fogHex)) decodeFog(d.fogHex, this.world.fog);
       revealFogAt(this.world, this.playerX, this.playerY, 360);
       this.refreshStats(false);
-      this.healAll();
+      // Health / downed state: version 3 stores it; older saves default to full HP.
+      this.applySavedCharacterStates(d);
       // Mark already-completed quests as rewarded so they don't double-grant
       this.rewardedQuests.clear();
       for (const q of evaluateQuests(this.world, this.chars, this.flags, this.discoveredLore, this.chapterCompleted)) {
@@ -3865,6 +3997,53 @@ export class ParadoxEngine {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Restore per-character HP and downed state from a validated save.
+   * Older saves (no characterStates) and invalid entries default to full HP.
+   * maxHp always comes from the live progression stats; a stored maxHp is checked
+   * for sanity only, and stored HP is clamped to the real maximum.
+   */
+  private applySavedCharacterStates(d: Record<string, unknown>): void {
+    const saved = isRecord(d.characterStates) ? d.characterStates : null;
+    for (const id of PLAYABLE_ORDER) {
+      const rt = this.chars[id];
+      const st = saved && isRecord(saved[id]) ? (saved[id] as Record<string, unknown>) : null;
+      const storedMax = st && typeof st.maxHp === 'number' && Number.isFinite(st.maxHp) ? st.maxHp : null;
+      const maxSane = storedMax === null || (storedMax > 0 && storedMax <= 1e6);
+      const hpRaw = st ? st.hp : undefined;
+      const hasValidHp = typeof hpRaw === 'number' && Number.isFinite(hpRaw);
+      if (!rt.unlocked || !st || !maxSane) {
+        // New, locked, missing or nonsensical entry: full HP and alive.
+        rt.downed = false;
+        rt.hp = rt.maxHp;
+        continue;
+      }
+      const downed = st.downed === true || (hasValidHp && (hpRaw as number) <= 0);
+      if (downed) {
+        rt.downed = true;
+        rt.hp = 0;
+      } else if (!hasValidHp) {
+        rt.downed = false;
+        rt.hp = rt.maxHp;
+      } else {
+        rt.downed = false;
+        rt.hp = Math.min(rt.maxHp, Math.max(1, Math.round(hpRaw as number)));
+      }
+    }
+    // The active character must be alive. If not, switch to another living character.
+    if (this.chars[this.activeChar].downed) {
+      const survivor = PLAYABLE_ORDER.find((id) => id !== this.activeChar && this.chars[id].unlocked && !this.chars[id].downed);
+      if (survivor) this.activeChar = survivor;
+    }
+    // Never restore a state where every unlocked character is downed (unwinnable).
+    const anyAlive = PLAYABLE_ORDER.some((id) => this.chars[id].unlocked && !this.chars[id].downed);
+    if (!anyAlive) {
+      const rt = this.chars[this.activeChar];
+      rt.downed = false;
+      rt.hp = Math.max(1, Math.round(rt.maxHp * 0.25));
     }
   }
 

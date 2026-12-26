@@ -120,7 +120,7 @@ export const HUD: React.FC<HUDProps> = ({
                 </div>
 
                 {isActive && (
-                  <div className="pr-1.5 min-w-[112px] text-left">
+                  <div className="pr-1.5 min-w-[86px] sm:min-w-[112px] text-left">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-display text-xs font-semibold text-[#f5f0e6] tracking-wide">
                         {def.name.split(' ')[0]}
@@ -183,7 +183,7 @@ export const HUD: React.FC<HUDProps> = ({
       </div>
 
       {/* TOP-CENTER: Elite Health Bar & Region Banner */}
-      <div className="absolute top-5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 w-full max-w-md px-4">
+      <div className="absolute top-32 sm:top-5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 w-full max-w-md px-4">
         {snap.elite && (
           <div className="w-full glass-panel rounded-lg px-4 py-2.5 animate-fade-up">
             <div className="flex items-center justify-between text-xs mb-1">
@@ -260,13 +260,13 @@ export const HUD: React.FC<HUDProps> = ({
         <div className="flex flex-col items-center gap-1">
           <button
             onClick={() => onSetPhase('map')}
-            className="relative p-1 rounded-lg glass-panel hover:border-[#d9ccb2]/60 cursor-pointer"
+            className="relative hidden sm:block p-1 rounded-lg glass-panel hover:border-[#d9ccb2]/60 cursor-pointer"
             title="Open Progressive World Map [M]"
           >
             <canvas ref={miniRef} width={114} height={114} className="block rounded" />
           </button>
           <div className="flex items-center gap-1.5">
-            <span className="text-[9px] font-mono-tech uppercase tracking-wider text-[#ded5c3]/85 bg-[#101318]/75 px-2 py-0.5 rounded">
+            <span className="hidden sm:inline text-[9px] font-mono-tech uppercase tracking-wider text-[#ded5c3]/85 bg-[#101318]/75 px-2 py-0.5 rounded">
               {REGIONS[snap.region].name.split(' ')[0]}
             </span>
             <button
@@ -300,7 +300,7 @@ export const HUD: React.FC<HUDProps> = ({
       {tracked && (
         <button
           onClick={() => onSetPhase('codex')}
-          className="pointer-events-auto absolute bottom-4 left-4 glass-panel-soft hover:border-[#d9ccb2]/55 rounded-lg px-3.5 py-2 max-w-[275px] text-left cursor-pointer transition"
+          className="pointer-events-auto absolute bottom-28 sm:bottom-4 left-4 glass-panel-soft hover:border-[#d9ccb2]/55 rounded-lg px-3.5 py-2 max-w-[240px] sm:max-w-[275px] text-left cursor-pointer transition"
           title="Open Quest Journal [J / L]"
         >
           <div className="flex items-center gap-1.5 text-[10px] font-mono-tech uppercase tracking-widest text-[#e0c285]">
@@ -325,7 +325,7 @@ export const HUD: React.FC<HUDProps> = ({
       )}
 
       {/* BOTTOM-RIGHT: Character-Specific Ability Slots */}
-      <div className="pointer-events-auto absolute bottom-4 right-4 flex items-end gap-1.5">
+      <div className="pointer-events-auto absolute bottom-4 right-4 flex flex-wrap justify-end items-end gap-1.5 max-w-[calc(100vw-2rem)]">
         {snap.interactPrompt && (
           <button
             onClick={onInteract}

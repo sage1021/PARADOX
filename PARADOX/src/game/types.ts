@@ -1087,6 +1087,12 @@ export interface DungeonDef {
   isProposal: boolean;
 }
 
+export interface SavedCharacterCondition {
+  hp: number;
+  maxHp: number;
+  downed: boolean;
+}
+
 export interface SaveData {
   version: number;
   activeChar: PlayableCharacterId;
@@ -1121,6 +1127,8 @@ export interface SaveData {
   playTime: number;
   chapterCompleted: boolean;
   discoveredCharacters?: string[];
+  /** Version 3+: per-character condition. Absent in version 2 saves (defaults to full HP). */
+  characterStates?: Partial<Record<PlayableCharacterId, SavedCharacterCondition>>;
 }
 
 export type PopulationDensity = 'low' | 'medium' | 'high';

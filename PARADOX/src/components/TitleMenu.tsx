@@ -113,7 +113,7 @@ export function TitleMenu({
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#05080d]/95 via-[#05080d]/62 to-[#05080d]/20" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#04060a]/85 to-transparent" />
 
-      <div className="relative flex h-full w-full items-start overflow-y-auto px-6 py-6 sm:items-center sm:px-12 sm:py-0 lg:px-20">
+      <div className="relative flex h-full w-full items-start overflow-y-auto px-6 py-6 sm:px-12 sm:py-6 lg:items-center lg:px-20 lg:py-0">
         <div className="w-full max-w-[440px] animate-fade-up pb-24 pt-1 sm:pb-16">
           <div className="flex items-center gap-3">
             <ParadoxEmblem size={34} />

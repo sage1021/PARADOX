@@ -1,7 +1,52 @@
 # PARADOX 2D — QA Report
 
 Date: 24 December 2026 (Phase 1/2 passes), 26 December 2026 (Phase 2 comprehensive
-audit). Build: PARADOX 2D pixel build, `package.json` name `paradox-2d`.
+audit and Phase 3 validation). Build: PARADOX 2D pixel build, `package.json` name
+`paradox-2d`.
+
+## Phase 3 — Gameplay Validation, Save-System Integrity & Final QA (26 December 2026)
+
+The full report is in [`AUDIT_PHASE3.md`](AUDIT_PHASE3.md). Quick summary:
+
+- **Automated:** `npx tsc --noEmit` exit 0; `npm run build` exit 0, single-file
+  `dist/index.html` 792.68 kB (232.45 kB gzip). No automated test framework
+  exists in `PARADOX/package.json`.
+- **All gameplay checks were automated browser checks** (cloud Chromium driven by
+  Playwright, dev server, 1280 × 720 unless a mobile viewport is named; real
+  keyboard and mouse input for prompts, movement, attacks, abilities, dodge,
+  doors, puzzles, collectibles and UI clicks; `window.__paradox` only for test
+  setup and state verification). No human manual playthrough was done.
+- **Save schema v3 (approved change):** key stays `paradox_evolution_save_v2`,
+  `SAVE_VERSION = 3`, new optional `characterStates` with `{ hp, maxHp, downed }`
+  per playable character. Both autosave and manual save stage to
+  `paradox_evolution_save_v3_pending`, verify, write the primary and verify,
+  then remove the pending copy. Loading prefers a valid primary, promotes a
+  valid pending copy when the primary is corrupt or missing, refuses future
+  versions, sanitises invalid HP/downed values, migrates v2 saves to full HP and
+  keeps all old flags, currency, equipment, lore and progress.
+- **Tested and passed:** all three overworld elite bosses defeated with real
+  input (states, phases, telegraphs, rewards, completion, persistence); four
+  dungeon entrances/exits, traps, puzzles, collectibles, enemy cleanup and
+  defeat recovery; perfect evade vs normal dodge timing and outcomes; save
+  create, HP/downed restore, v2 migration, invalid values, future version,
+  missing/corrupt/failed writes, pending recovery, manual Rest & Save and shop
+  purchase; audio context, pad, SFX, mute and audio-failure survival; mobile
+  layouts at 390 × 844, 360 × 740, 768 × 1024 and 844 × 390; performance and
+  regression checks.
+- **Defects found and fixed in Phase 3:** dungeon exit kept spawned interior
+  enemies and interior enemy lookup used bounds overlap (now filtered by
+  dungeon prefix and despawned on exit/defeat); mobile HUD overlaps at phone
+  widths (top character slots vs menu column/minimap, region banner vs HUD,
+  quest tracker vs interact prompt/action bar); landscape phone title menu top
+  clipped by vertical centring.
+- **Not verified:** real phone/touch hardware, real low-end hardware
+  performance, audible audio quality (cloud browser has no audio output). A
+  human manual playthrough was not done. A full optional dungeon elite kill was
+  not repeated (spawn/aggro/damage only); optional elites use the same enemy
+  system.
+- **Assessment:** CONDITIONAL PASS (all required automated and browser checks
+  passed; hardware, touch and audible-audio validation remain unverified).
+- **Evidence:** `qa/phase3-*.png` (18 screenshots).
 
 ## 0. Phase 2 comprehensive audit (26 December 2026)
 
