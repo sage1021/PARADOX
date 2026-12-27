@@ -4,6 +4,44 @@ Date: 24 December 2026 (Phase 1/2 passes), 26 December 2026 (Phase 2 comprehensi
 audit and Phase 3 validation). Build: PARADOX 2D pixel build, `package.json` name
 `paradox-2d`.
 
+## Phase 4B — Regional enemy and boss sprite integration
+
+### Scope and implementation
+
+- Added eight supplied PNG sprite sheets under `public/assets/enemies/` and configured them in `src/game/enemySprites.ts`.
+- Added lazy, shared image loading and state-driven idle, movement, running, attack, damage, death, special, and phase-transition clips. Clip rows, frame counts, speed, sheet grid, scale, and looping are metadata; death and event clips are one-shot.
+- `characterRenderer.ts` uses the sprite renderer for supported kinds and retains its existing category drawing as an asset-failure/loading fallback.
+- Mapped Dune Stalker, Sand Burrower, and Ash Sentinel into Ash-Silt Reach spawns. Mapped Thornback, Root Crawler, and Moss Guardian into Forest Territory spawns.
+- Dune Stalker uses the existing aggressive corrupted-creature chase and charge loop with faster regional stats. Sand Burrower has a below-surface approach state, player emergence telegraph, and exposed strike windup. Thornback and Root Crawler retain aggressive corrupted-creature behavior; Ash Sentinel and Moss Guardian use the defensive elite guard cycle.
+- Existing anomaly bosses remain in the current encounter/reward flow: Sand-Bound Warden uses `elite_desert`; Ancient Rootmother uses `elite_rainforest`. Both retain the existing 50% phase transition and defeat/reward path. Rootmother has distinct telegraphed root circles, seed volleys, and root-line rushes; Warden retains the existing radial and charge patterns.
+- Collision and combat hit areas remain the existing gameplay radii and telegraph/projectile systems. Sprite scale does not change gameplay collision dimensions.
+- Sheets are static public assets and load only when a matching enemy is drawn. Keeping them outside the bundled JavaScript avoids inlining about 48 MB of PNG data into the single-file HTML.
+
+### Asset inventory
+
+| Character | Sheet | Status |
+| --- | --- | --- |
+| Sand-Bound Warden | `assets/enemies/sand-bound-warden.png` | Available; configured |
+| Dune Stalker | `assets/enemies/dune-stalker.png` | Available; configured |
+| Sand Burrower | `assets/enemies/sand-burrower.png` | Available; configured |
+| Ash Sentinel | `assets/enemies/ash-sentinel.png` | Available; configured |
+| Thornback | `assets/enemies/thornback.png` | Available; configured |
+| Root Crawler | `assets/enemies/root-crawler.png` | Available; configured |
+| Moss Guardian | `assets/enemies/moss-guardian.png` | Available; configured |
+| Ancient Rootmother | `assets/enemies/ancient-rootmother.png` | Available; configured |
+
+All eight files decode as RGBA PNGs at 2688×1512 with transparent pixels. Their sheet layouts are configured as 8×9 cells with per-character frame counts and animation rows. Runtime image-dimension checks fall back to the existing renderer when a configured frame exceeds the loaded asset.
+
+### Verification and limitations
+
+- `npm ci`: passed.
+- `npm run build`: passed; single-file HTML is 799.33 kB (234.54 kB gzip), with PNG sheets emitted as separate static files.
+- `npx tsc --noEmit`: passed.
+- Local Vite returned HTTP 200 for the app and the Warden PNG (6,179,873 bytes).
+- The browser validation service opened the preview host but returned “Sign-in required” / “authorized link” to the automation tab. The actual game could not be inspected or operated through that browser, so in-game appearance, frame alignment, animation timing, encounters, boss rewards, save/load, and regression behavior are not visually certified here.
+- No Phase 4B screenshots or recordings have been captured. The sheet cells are configured from the supplied 2688×1512 layouts; per-sheet cell-coordinate corrections may be needed after an authorized in-game visual pass.
+- PNGs remain large at about 48 MB total. They are lazy-loaded as separate assets, but transfer/storage size has not been reduced.
+
 ## Phase 3 — Gameplay Validation, Save-System Integrity & Final QA (26 December 2026)
 
 The full report is in [`AUDIT_PHASE3.md`](AUDIT_PHASE3.md). Quick summary:

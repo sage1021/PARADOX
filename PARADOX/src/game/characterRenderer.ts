@@ -14,6 +14,7 @@ import { drawPopulationNpc, drawPopulationNpcLabels } from './populationRenderer
 import { labelState } from './labelState';
 import { renderJonModel, renderVivianModel, renderYuModel } from './characterModels';
 import { drawCharacterAuraVfx, drawCharacterShadow } from './characterVfx';
+import { drawEnemySprite } from './enemySprites';
 import {
   CharacterAnimState,
   EnemyEntity,
@@ -631,6 +632,7 @@ export function drawEnemy(
   quality: GraphicsQuality,
   lodFar: boolean
 ): void {
+  if (drawEnemySprite(ctx, en, time, quality)) return;
   ctx.save();
   ctx.translate(en.x, en.y);
 

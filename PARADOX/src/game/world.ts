@@ -215,7 +215,7 @@ export function createEnemy(
     },
     elite_rainforest: {
       category: 'elite',
-      name: 'Overgrown Sentinel',
+      name: 'Ancient Rootmother',
       radius: 37,
       hp: 450,
       ward: 75,
@@ -226,6 +226,30 @@ export function createEnemy(
       isElite: true,
       color: '#224536',
       accent: '#7ce8b8',
+    },
+    dune_stalker: {
+      category: 'corrupted', name: 'Dune Stalker', radius: 20, hp: 92, ward: 12, speed: 170, damage: 15, xp: 42, shards: 20, isElite: false,
+      color: '#87623a', accent: '#e9bd70',
+    },
+    sand_burrower: {
+      category: 'corrupted', name: 'Sand Burrower', radius: 23, hp: 124, ward: 0, speed: 155, damage: 20, xp: 48, shards: 24, isElite: false,
+      color: '#76533b', accent: '#df9c59',
+    },
+    ash_sentinel: {
+      category: 'elite', name: 'Ash Sentinel', radius: 31, hp: 310, ward: 110, speed: 105, damage: 18, xp: 110, shards: 56, isElite: true,
+      color: '#6e6254', accent: '#e5a86d',
+    },
+    thornback: {
+      category: 'corrupted', name: 'Thornback', radius: 25, hp: 142, ward: 20, speed: 146, damage: 22, xp: 52, shards: 26, isElite: false,
+      color: '#3f5a39', accent: '#9bb76a',
+    },
+    root_crawler: {
+      category: 'corrupted', name: 'Root Crawler', radius: 21, hp: 108, ward: 0, speed: 163, damage: 18, xp: 44, shards: 22, isElite: false,
+      color: '#354b37', accent: '#a5b875',
+    },
+    moss_guardian: {
+      category: 'elite', name: 'Moss Guardian', radius: 32, hp: 330, ward: 125, speed: 98, damage: 20, xp: 118, shards: 60, isElite: true,
+      color: '#34513d', accent: '#9ac77b',
     },
     elite_fractured: {
       category: 'elite',
@@ -1050,7 +1074,7 @@ export function buildWorld(): WorldData {
       y: 740,
       stabilized: false,
       active: false,
-      eliteName: 'Overgrown Sentinel',
+      eliteName: 'Ancient Rootmother',
       eliteKind: 'elite_rainforest',
       color: '#6ad9a8',
       rewardShards: 85,
@@ -1079,16 +1103,16 @@ export function buildWorld(): WorldData {
     // Desert (safe distance from Karim at 1210, 2235)
     createEnemy('en_d1', 'vector_drone', 'desert', 1760, 2480),
     createEnemy('en_d2', 'vector_drone', 'desert', 1730, 2340),
-    createEnemy('en_d3', 'corrupted_beast', 'desert', 860, 2460),
-    createEnemy('en_d4', 'hunter_stalker', 'desert', 810, 2280),
-    createEnemy('en_d5', 'corrupted_beast', 'desert', 820, 2720),
+    createEnemy('en_d3', 'sand_burrower', 'desert', 860, 2460),
+    createEnemy('en_d4', 'dune_stalker', 'desert', 810, 2280),
+    createEnemy('en_d5', 'ash_sentinel', 'desert', 820, 2720),
 
     // Rainforest
     createEnemy('en_r1', 'vector_drone', 'rainforest', 2310, 1790),
     createEnemy('en_r2', 'vector_drone', 'rainforest', 2480, 1760),
-    createEnemy('en_r3', 'hunter_stalker', 'rainforest', 2280, 1120),
-    createEnemy('en_r4', 'corrupted_beast', 'rainforest', 1860, 1110),
-    createEnemy('en_r5', 'hunter_stalker', 'rainforest', 2690, 1160),
+    createEnemy('en_r3', 'thornback', 'rainforest', 2280, 1120),
+    createEnemy('en_r4', 'root_crawler', 'rainforest', 1860, 1110),
+    createEnemy('en_r5', 'moss_guardian', 'rainforest', 2690, 1160),
 
     // Fractured (safe distance from Yu at 3340, 2340)
     createEnemy('en_f1', 'vector_drone', 'fractured', 2980, 2490),

@@ -576,7 +576,19 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
         en.awareness = Math.max(0, en.awareness - edt * decay * (en.isElite ? 0.6 : 1));
       }
 
-      if (en.state === 'idle' || en.state === 'patrol') {
+      if (en.state === 'burrow') {
+        // Sand Burrower travels just below the surface toward its marked emergence point.
+        en.stateTimer -= edt;
+        en.facing = ang;
+        en.x += Math.cos(en.attackAngle) * en.speed * 0.58 * edt;
+        en.y += Math.sin(en.attackAngle) * en.speed * 0.58 * edt;
+        if (en.stateTimer <= 0) {
+          en.state = 'windup';
+          en.attackAngle = Math.atan2(h.playerY - en.y, h.playerX - en.x);
+          en.stateTimer = 0.34;
+          h.onTelegraphCircle(en.x, en.y, 74, en.stateTimer, en.damage);
+        }
+      } else if (en.state === 'idle' || en.state === 'patrol') {
         if (en.awareness >= 1) {
           en.state = en.category === 'hunter' ? 'flank' : 'chase';
           en.stateTimer = 0.55;
@@ -718,7 +730,14 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
               en.x += Math.cos(ang + weave) * en.speed * edt;
               en.y += Math.sin(ang + weave) * en.speed * edt;
             }
-            if (dist <= 265 && en.stateTimer <= 0) {
+            if (en.kind === 'sand_burrower' && dist <= 330 && en.stateTimer <= 0) {
+              en.state = 'burrow';
+              en.attackAngle = ang;
+              en.attackPattern = 1;
+              en.stateTimer = 0.72;
+              h.onTelegraphCircle(h.playerX, h.playerY, 74, en.stateTimer, en.damage);
+              h.onPlayCharge();
+            } else if (dist <= 265 && en.stateTimer <= 0) {
               en.state = 'windup';
               en.attackAngle = ang;
               en.stateTimer = 0.58;
@@ -737,9 +756,15 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
               en.attackAngle = ang;
               en.attackPattern = (en.attackPattern + 1) % 3;
               en.stateTimer = en.phase >= 2 ? 0.52 : 0.62;
-              if (en.attackPattern === 0) {
+              if (en.kind === 'elite_rainforest') {
+                // Rootmother telegraphs its seed ring, aimed seed line, and root-line rush separately.
+                if (en.attackPattern === 0) h.onTelegraphCircle(en.x, en.y, en.phase >= 2 ? 118 : 92, en.stateTimer, Math.round(en.damage * 0.78));
+                else h.onTelegraphLine(en.x, en.y, ang, en.phase >= 2 ? 340 : 290, en.stateTimer);
+              } else if (en.attackPattern === 0) {
                 h.onTelegraphCircle(h.playerX, h.playerY, 86, en.stateTimer, en.damage);
-              } else if (en.attackPattern === 2) {
+              } else if (en.attackPattern === 1) {
+                h.onTelegraphCircle(en.x, en.y, en.phase >= 2 ? 118 : 92, en.stateTimer, en.damage);
+              } else {
                 h.onTelegraphLine(en.x, en.y, ang, 260, en.stateTimer);
               }
             }
@@ -831,7 +856,24 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
             en.stateTimer = 0.42;
           } else {
             // Elite
-            if (en.attackPattern === 1) {
+            if (en.kind === 'elite_rainforest' && en.attackPattern === 0) {
+              // Rootmother's buried roots erupt in a distinct expanding seed ring.
+              const count = en.phase >= 2 ? 12 : 8;
+              for (let k = 0; k < count; k++) {
+                const a = en.attackAngle + (k * Math.PI * 2) / count;
+                h.onSpawnOrb(en.x, en.y, a, en.phase >= 2 ? 310 : 270, Math.round(en.damage * 0.78), en.accent);
+              }
+              en.state = 'recover';
+              en.stateTimer = 1.12;
+            } else if (en.kind === 'elite_rainforest' && en.attackPattern === 1) {
+              // Seed volley follows the aim line; the line telegraph gives players a dodge window.
+              const spread = en.phase >= 2 ? 0.34 : 0.24;
+              for (const offset of [-spread, -spread / 2, 0, spread / 2, spread]) {
+                h.onSpawnOrb(en.x, en.y, en.attackAngle + offset, 320, Math.round(en.damage * 0.68), en.accent);
+              }
+              en.state = 'recover';
+              en.stateTimer = 1.0;
+            } else if (en.attackPattern === 1) {
               const count = en.phase >= 2 ? 9 : 6;
               for (let k = 0; k < count; k++) {
                 const a = en.attackAngle + (k * Math.PI * 2) / count;

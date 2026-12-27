@@ -547,7 +547,13 @@ export type EnemyKind =
   | 'corrupted_beast'
   | 'elite_desert'
   | 'elite_rainforest'
-  | 'elite_fractured';
+  | 'elite_fractured'
+  | 'dune_stalker'
+  | 'sand_burrower'
+  | 'ash_sentinel'
+  | 'thornback'
+  | 'root_crawler'
+  | 'moss_guardian';
 
 export interface EnemyEntity {
   id: string;
@@ -585,6 +591,7 @@ export interface EnemyEntity {
     | 'charge'
     | 'recover'
     | 'stagger'
+    | 'burrow'
     | 'dying';
   stateTimer: number;
   attackAngle: number;
