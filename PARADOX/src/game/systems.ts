@@ -584,6 +584,8 @@ export function updateEnemiesAI(enemies: EnemyEntity[], dt: number, h: EnemyAIHo
         en.y += Math.sin(en.attackAngle) * en.speed * 0.58 * edt;
         if (en.stateTimer <= 0) {
           en.state = 'windup';
+          // Leave the burrow clip and start the exposed strike clip on emergence.
+          en.attackPattern = 0;
           en.attackAngle = Math.atan2(h.playerY - en.y, h.playerX - en.x);
           en.stateTimer = 0.34;
           h.onTelegraphCircle(en.x, en.y, 74, en.stateTimer, en.damage);
