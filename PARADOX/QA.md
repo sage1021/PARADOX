@@ -41,24 +41,25 @@ All eight files decode as RGBA PNGs at 2688×1512 with transparent pixels. Their
 - A stub-canvas sprite-state harness passed for idle, phase one-shot and return, movement, damage one-shot and return, attack, death, Sand Burrower underground/emergence clip selection, image reuse, and horizontal flip. This validates renderer state selection and crop bounds in the harness; it does not validate appearance in the game canvas.
 - Source inspection confirms both anomaly sites instantiate their configured bosses, both bosses use the existing 50% phase threshold, defeat grants the existing enemy rewards, and site stabilization grants the existing site rewards. These encounter and reward flows were not played in-game.
 - Attack state inspection: windup selects attack/special clips; projectile and telegraph attacks resolve when windup expires; charge damage is handled by the existing charge collision check. Sand Burrower enters its translucent below-surface state, telegraphs emergence, then switches to the strike clip. These timing paths were not verified against live gameplay damage.
-- The full-browser session still reaches “Sign-in required” for the current preview host. The owner-visible preview cannot be inspected from this automation session. No in-game screenshots or recordings were captured.
-- Sprite cropping, scale, positioning, facing, and layering are configured but not visually certified. Per-sheet cell-coordinate adjustments may still be needed after an authorized visual pass. Save/load and regressions outside these two regions were not rerun.
+- In-game captures are available for all eight characters in `qa/phase4b-*.png`. These show enemy sprites on the game canvas; they are evidence of capture only, not a complete visual review of sprite crop, scale, positioning, facing, layering, or every animation. Some frames include HUD overlays, notifications, or nearby enemies.
+- A browser check of the Sand Burrower returned `idle` and then `patrol`; it did not verify a live burrow-to-emergence attack or player damage. Do not treat the idle capture as evidence of emergence timing.
+- Full encounter completion and live combat damage timing remain unverified. Save/load and regressions outside these two regions were not rerun.
 - PNGs remain large at about 48 MB total. They are lazy-loaded as separate assets, but transfer/storage size has not been reduced.
 
 ### Character status
 
-All eight are **PARTIALLY COMPLETE** because sheets and code integrations exist, but actual in-game visual verification is blocked.
+All eight are **PARTIALLY COMPLETE**. In-game captures exist for all eight, but they do not certify animation, alignment, or complete combat behavior.
 
 | Character | Sheet and code status | Combat path | Visual verification / remaining issue |
 | --- | --- | --- | --- |
-| Sand-Bound Warden | Sheet decodes and URL returns 200; `elite_desert` uses its configured clips. | Existing elite multi-pattern boss, 50% phase change, enemy and site rewards. | Not visually verified; crop, scale, telegraph alignment, and phase appearance remain unknown. |
-| Dune Stalker | Sheet decodes and URL returns 200; regional kind is registered. | Fast corrupted-creature chase and charge. | Not visually verified; scale, facing, and attack timing remain unknown. |
-| Sand Burrower | Sheet decodes and URL returns 200; underground and emergence clips are selected by state. | Burrow approach, emergence telegraph, strike windup, then existing charge damage. | Harness checked clip selection only; underground appearance and actual emergence damage remain unverified. |
-| Ash Sentinel | Sheet decodes and URL returns 200; elite kind is registered. | Existing defensive elite guard and multi-pattern attack cycle. | Not visually verified; sprite anatomy versus collision radius remains unknown. |
-| Thornback | Sheet decodes and URL returns 200; regional kind is registered. | Existing aggressive corrupted-creature chase and charge, with ward. | Not visually verified; armor silhouette, scale, and contact alignment remain unknown. |
-| Root Crawler | Sheet decodes and URL returns 200; regional kind is registered. | Existing stalking and telegraphed charge behavior. | Not visually verified; crawling silhouette and ambush readability remain unknown. |
-| Moss Guardian | Sheet decodes and URL returns 200; elite kind is registered. | Existing defensive elite guard and multi-pattern attack cycle. | Not visually verified; scale, facing, and guard animation remain unknown. |
-| Ancient Rootmother | Sheet decodes and URL returns 200; `elite_rainforest` uses its configured clips. | Distinct seed ring, seed volley, root-line rush, 50% phase change, enemy and site rewards. | Not visually verified; crop, phase animation, attack telegraphs, and encounter rewards remain unplayed. |
+| Sand-Bound Warden | Sheet decodes and URL returns 200; `elite_desert` uses its configured clips. | Existing elite multi-pattern boss, 50% phase change, enemy and site rewards. | Capture exists (`qa/phase4b-sand-bound-warden.png`); crop, scale, telegraph alignment, and phase appearance are not certified. |
+| Dune Stalker | Sheet decodes and URL returns 200; regional kind is registered. | Fast corrupted-creature chase and charge. | Capture exists (`qa/phase4b-dune-stalker.png`); scale, facing, and attack timing are not certified. |
+| Sand Burrower | Sheet decodes and URL returns 200; underground and emergence clips are selected by state. | Burrow approach, emergence telegraph, strike windup, then existing charge damage. | Idle capture exists (`qa/phase4b-sand-burrower-idle.png`). Browser state returned `idle` then `patrol`; emergence appearance and damage remain unverified. |
+| Ash Sentinel | Sheet decodes and URL returns 200; elite kind is registered. | Existing defensive elite guard and multi-pattern attack cycle. | Capture exists (`qa/phase4b-ash-sentinel-idle.png`); sprite anatomy versus collision radius is not certified. |
+| Thornback | Sheet decodes and URL returns 200; regional kind is registered. | Existing aggressive corrupted-creature chase and charge, with ward. | Capture exists (`qa/phase4b-thornback-idle.png`); armor silhouette, scale, and contact alignment are not certified. |
+| Root Crawler | Sheet decodes and URL returns 200; regional kind is registered. | Existing stalking and telegraphed charge behavior. | Capture exists (`qa/phase4b-root-crawler-idle.png`); crawling silhouette and ambush readability are not certified. |
+| Moss Guardian | Sheet decodes and URL returns 200; elite kind is registered. | Existing defensive elite guard and multi-pattern attack cycle. | Capture exists (`qa/phase4b-moss-guardian-idle.png`); scale, facing, and guard animation are not certified. |
+| Ancient Rootmother | Sheet decodes and URL returns 200; `elite_rainforest` uses its configured clips. | Distinct seed ring, seed volley, root-line rush, 50% phase change, enemy and site rewards. | Capture exists (`qa/phase4b-ancient-rootmother.png`); crop, phase animation, attack telegraphs, and encounter rewards remain unverified. |
 
 ## Phase 3 — Gameplay Validation, Save-System Integrity & Final QA (26 December 2026)
 
