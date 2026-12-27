@@ -47,6 +47,8 @@ export const ENEMY_SHEETS: Partial<Record<EnemyEntity['kind'], SheetMeta>> = {
 const imageCache = new Map<string, HTMLImageElement>();
 const stateStart = new WeakMap<EnemyEntity, { key: string; at: number }>();
 const observedPhase = new WeakMap<EnemyEntity, number>();
+const observedHitFlash = new WeakMap<EnemyEntity, number>();
+const damageAnimationEndsAt = new WeakMap<EnemyEntity, number>();
 
 function imageFor(src: string): HTMLImageElement {
   let image = imageCache.get(src);
@@ -67,7 +69,6 @@ function animationFor(enemy: EnemyEntity): EnemyAnimation {
   if (enemy.state === 'windup') return enemy.attackPattern > 0 ? 'special' : 'attack';
   if (enemy.state === 'charge') return 'running';
   if (enemy.state === 'chase' || enemy.state === 'patrol' || enemy.state === 'flank' || enemy.state === 'retreat') return enemy.speed > 150 ? 'running' : 'movement';
-  if (enemy.isElite && enemy.phase > 1 && enemy.state === 'guard') return 'phase';
   return 'idle';
 }
 
@@ -83,11 +84,26 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, enemy: EnemyEntit
     stateStart.set(enemy, { key: `phase:${enemy.phase}`, at: time });
   }
   observedPhase.set(enemy, enemy.phase);
+  const previousHitFlash = observedHitFlash.get(enemy) ?? 0;
+  if (enemy.state !== 'dying' && enemy.state !== 'burrow' && enemy.hitFlash > 0 && previousHitFlash <= 0) {
+    const damageClip = meta.clips.damage;
+    damageAnimationEndsAt.set(enemy, time + damageClip.frames / damageClip.fps);
+  }
+  observedHitFlash.set(enemy, enemy.hitFlash);
+  if (
+    enemy.state !== 'dying' &&
+    enemy.state !== 'burrow' &&
+    time < (damageAnimationEndsAt.get(enemy) ?? Number.NEGATIVE_INFINITY)
+  ) {
+    animation = 'damage';
+  }
   const transition = stateStart.get(enemy);
   if (transition?.key === `phase:${enemy.phase}`) {
     const phaseClip = meta.clips.phase;
-    if (time - transition.at < phaseClip.frames / phaseClip.fps) animation = 'phase';
-    else if (enemy.state === 'guard' && enemy.isElite) animation = 'phase';
+    // A phase clip overrides gameplay animation only for its own duration.
+    // When it ends, the normal state mapping below resumes (idle, movement,
+    // attack, or another active state), including while the boss is guarding.
+    if (Math.max(0, time - transition.at) < phaseClip.frames / phaseClip.fps) animation = 'phase';
   }
   const key = animation === 'phase' && transition?.key === `phase:${enemy.phase}` ? transition.key : `${animation}:${enemy.phase}`;
   let start = stateStart.get(enemy);
