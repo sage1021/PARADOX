@@ -1,0 +1,840 @@
+import type { DayPhase, NPCEntity, NpcLook, NpcScheduleStop, PortraitId, RegionId } from './types';
+
+/**
+ * [PROPOSAL] Non-playable inhabitants of the Still Quarter.
+ * These people are separate from the ten PARADOX catalogue characters.
+ * Names, trades and lines are unapproved draft material.
+ */
+
+interface PopSpec {
+  id: string;
+  name: string;
+  role: string;
+  title: string;
+  category: NPCEntity['category'];
+  x: number;
+  y: number;
+  personality: string;
+  background: string;
+  look: Partial<NpcLook> & { skin: string; hair?: string; coat: string; accent: string; trousers: string };
+  moveStyle: NPCEntity['moveStyle'];
+  roamRadius?: number;
+  speed?: number;
+  schedule?: Partial<Record<DayPhase, NpcScheduleStop>>;
+  hiddenAt?: DayPhase[];
+  region?: RegionId;
+  shopkeeper?: boolean;
+  questId?: string;
+  service?: NPCEntity['service'];
+  eventMove?: NPCEntity['eventMove'];
+  priority: number;
+  portrait?: PortraitId;
+  facing?: number;
+}
+
+const DEFAULT_LOOK: Omit<NpcLook, 'skin' | 'coat' | 'accent' | 'trousers'> = {
+  hair: '#2b2622',
+  hairStyle: 0,
+  age: 1,
+  head: 1,
+  height: 1,
+  build: 1,
+};
+
+function make(spec: PopSpec): NPCEntity {
+  const look: NpcLook = {
+    ...DEFAULT_LOOK,
+    ...spec.look,
+    hair: spec.look.hair ?? DEFAULT_LOOK.hair,
+    hairStyle: spec.look.hairStyle ?? DEFAULT_LOOK.hairStyle,
+    age: spec.look.age ?? DEFAULT_LOOK.age,
+    head: spec.look.head ?? DEFAULT_LOOK.head,
+    height: spec.look.height ?? DEFAULT_LOOK.height,
+    build: spec.look.build ?? DEFAULT_LOOK.build,
+  };
+  return {
+    id: spec.id,
+    name: spec.name,
+    title: spec.title,
+    region: spec.region ?? 'settlement',
+    baseRegion: spec.region ?? 'settlement',
+    x: spec.x,
+    y: spec.y,
+    portrait:
+      spec.portrait ??
+      (spec.category === 'guard' || spec.category === 'faction'
+        ? 'dax'
+        : (spec.look.age ?? 1) >= 2
+        ? 'orin'
+        : 'maren'),
+    dialogueId: `pop_${spec.id}`,
+    talkedCount: 0,
+    facing: spec.facing ?? 0.6,
+    coatColor: look.coat,
+    accentColor: look.accent,
+    population: true,
+    category: spec.category,
+    role: spec.role,
+    personality: spec.personality,
+    background: spec.background,
+    look,
+    homeX: spec.x,
+    homeY: spec.y,
+    roamRadius: spec.roamRadius ?? 70,
+    moveStyle: spec.moveStyle,
+    speed: spec.speed ?? 32,
+    schedule: spec.schedule,
+    hiddenAt: spec.hiddenAt,
+    shopkeeper: spec.shopkeeper,
+    questId: spec.questId,
+    service: spec.service,
+    eventMove: spec.eventMove,
+    priority: spec.priority,
+    animPhase: (spec.x * 0.013 + spec.y * 0.007) % (Math.PI * 2),
+  };
+}
+
+export const STILL_QUARTER_POPULATION: NPCEntity[] = [
+  make({
+    id: 'npc_pop_brann',
+    name: 'Brann Ost',
+    role: 'Blacksmith',
+    title: 'Forge Keeper',
+    category: 'blacksmith',
+    x: 2600,
+    y: 2368,
+    personality: 'Blunt, exact, quietly proud of clean work.',
+    background: 'Keeps the only working forge in the Quarter. Re-shoes the rare cart that still rolls through.',
+    look: { skin: '#c69b76', hair: '#3a302a', hairStyle: 3, coat: '#4a3b2f', accent: '#c8874a', trousers: '#2f2a25', build: 1.22, height: 1.02, age: 2 },
+    moveStyle: 'worker',
+    roamRadius: 24,
+    schedule: {
+      dawn: { x: 2600, y: 2368, label: 'stoking the forge' },
+      day: { x: 2600, y: 2368, label: 'working the anvil' },
+      dusk: { x: 2600, y: 2368, label: 'cooling the forge' },
+      night: { x: 2588, y: 2346, label: 'closing the shutters' },
+    },
+    priority: 3,
+    facing: 0.9,
+  }),
+  make({
+    id: 'npc_pop_nessa',
+    name: 'Nessa Vale',
+    role: 'Provisioner',
+    title: 'Stall Trader',
+    category: 'merchant',
+    x: 2484,
+    y: 2206,
+    personality: 'Fast talker, warm laugh, watches every coin.',
+    background: 'Runs a folding stall of thread, salt and lamp oil. Claims the Quarter still owes her for last winter.',
+    look: { skin: '#a97a58', hair: '#5a3524', hairStyle: 1, coat: '#7a4d3c', accent: '#e0b263', trousers: '#3a2f28', build: 0.94, height: 0.96 },
+    moveStyle: 'idle',
+    roamRadius: 16,
+    shopkeeper: true,
+    schedule: {
+      day: { x: 2484, y: 2206, label: 'calling out prices' },
+      dusk: { x: 2484, y: 2206, label: 'packing the stall' },
+    },
+    priority: 3,
+    portrait: 'maren',
+    facing: 1.9,
+  }),
+  make({
+    id: 'npc_pop_hob',
+    name: 'Hob Ferrow',
+    role: 'Watchman',
+    title: 'Quarter Guard',
+    category: 'guard',
+    x: 2390,
+    y: 2360,
+    personality: 'Patient, formal, secretly fond of gossip.',
+    background: 'One of two watchmen who never left. Patrols the square on a route he refuses to change.',
+    look: { skin: '#8d6146', hair: '#26211d', hairStyle: 0, coat: '#3d4a52', accent: '#c7b18a', trousers: '#2a3036', build: 1.1, height: 1.04 },
+    moveStyle: 'patrol',
+    roamRadius: 190,
+    speed: 30,
+    schedule: {
+      dawn: { x: 2350, y: 2480, label: 'ending the night watch' },
+      day: { x: 2450, y: 2400, label: 'walking the square' },
+      dusk: { x: 2400, y: 2320, label: 'lighting the lamps' },
+      night: { x: 2460, y: 2470, label: 'standing the night watch' },
+    },
+    priority: 3,
+  }),
+  make({
+    id: 'npc_pop_ren',
+    name: 'Ren Alder',
+    role: 'Watchman',
+    title: 'North Lane Guard',
+    category: 'guard',
+    x: 2110,
+    y: 2190,
+    personality: 'Young, eager, tries to sound older than he is.',
+    background: 'Assigned to the north lane after the old houses emptied. Reports to Hob.',
+    look: { skin: '#d0a582', hair: '#7a5230', hairStyle: 6, coat: '#46525c', accent: '#d9c69e', trousers: '#2b2f33', height: 0.98, age: 0 },
+    moveStyle: 'patrol',
+    roamRadius: 110,
+    speed: 34,
+    schedule: {
+      day: { x: 2140, y: 2230, label: 'walking the lane' },
+      night: { x: 2200, y: 2290, label: 'watching the underlane' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_ilsa',
+    name: 'Ilsa Renn',
+    role: 'Healer',
+    title: 'Herb Keeper',
+    category: 'healer',
+    x: 2262,
+    y: 2472,
+    personality: 'Soft-spoken, direct about injuries, dislikes being thanked.',
+    background: 'Tends a narrow bed of saltwort and keeps the Quarter’s small store of tonics.',
+    look: { skin: '#c79a78', hair: '#8b8074', hairStyle: 2, coat: '#4f6a5a', accent: '#a8c9a0', trousers: '#37423c', build: 0.9, age: 2 },
+    moveStyle: 'idle',
+    roamRadius: 30,
+    service: 'heal',
+    schedule: {
+      dawn: { x: 2262, y: 2472, label: 'watering the herbs' },
+      day: { x: 2270, y: 2450, label: 'pounding saltwort' },
+      night: { x: 2252, y: 2485, label: 'banking the brazier' },
+    },
+    priority: 3,
+    portrait: 'maren',
+    facing: 2.4,
+  }),
+  make({
+    id: 'npc_pop_oru',
+    name: 'Oru Sen',
+    role: 'Researcher',
+    title: 'Field Surveyor',
+    category: 'researcher',
+    x: 2212,
+    y: 2272,
+    personality: 'Distracted, precise, talks in measurements.',
+    background: 'Maps cracks in the lane paving. Believes the settlement is older than its own records say.',
+    look: { skin: '#b98d69', hair: '#2e2a26', hairStyle: 4, coat: '#5a5750', accent: '#8fd6cd', trousers: '#39352f', build: 0.95 },
+    moveStyle: 'walker',
+    roamRadius: 46,
+    speed: 24,
+    service: 'survey',
+    schedule: {
+      day: { x: 2245, y: 2290, label: 'measuring the paving' },
+      night: { x: 2470, y: 2330, label: 'reading by lamplight' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_mira',
+    name: 'Mira Holt',
+    role: 'Historian',
+    title: 'Record Keeper',
+    category: 'historian',
+    x: 2352,
+    y: 2268,
+    personality: 'Dry humour, long memory, no patience for guesswork.',
+    background: 'Keeps a private shelf of the Quarter’s ledgers. Knows which pages were cut out and by whom.',
+    look: { skin: '#e0bda0', hair: '#5c4b3a', hairStyle: 2, coat: '#4a4038', accent: '#d9c69e', trousers: '#332d28', build: 0.88, age: 2 },
+    moveStyle: 'idle',
+    roamRadius: 22,
+    service: 'interpret',
+    schedule: {
+      day: { x: 2352, y: 2268, label: 'copying a ledger' },
+      dusk: { x: 2320, y: 2300, label: 'shelving records' },
+    },
+    priority: 3,
+    portrait: 'orin',
+    facing: 3.0,
+  }),
+  make({
+    id: 'npc_pop_kest',
+    name: 'Kest Arlo',
+    role: 'Quest Giver',
+    title: 'Errand Broker',
+    category: 'questgiver',
+    x: 2544,
+    y: 2562,
+    personality: 'Restless, persuasive, never does her own errands.',
+    background: 'Trades favours between the Quarter’s remaining households. Keeps a list of small unsolved problems.',
+    look: { skin: '#9c6d4e', hair: '#3b2b21', hairStyle: 6, coat: '#6b4a3a', accent: '#e8c98a', trousers: '#332a24', build: 0.97 },
+    moveStyle: 'idle',
+    roamRadius: 36,
+    questId: 'q_pop_ledger',
+    schedule: {
+      day: { x: 2544, y: 2562, label: 'haggling over a favour' },
+      dusk: { x: 2510, y: 2520, label: 'closing her ledger' },
+      night: { x: 2490, y: 2600, label: 'counting the day' },
+    },
+    priority: 3,
+    facing: 4.2,
+  }),
+  make({
+    id: 'npc_pop_pell',
+    name: 'Pell',
+    role: 'Villager',
+    title: 'Cart Hand',
+    category: 'villager',
+    x: 2428,
+    y: 2560,
+    personality: 'Cheerful, tired, always carrying something.',
+    background: 'Hauls water and firewood for the houses that still have people in them.',
+    look: { skin: '#caa07d', hair: '#4a3a2c', hairStyle: 0, coat: '#6a6250', accent: '#b7a887', trousers: '#3a342c', build: 1.05, age: 0 },
+    moveStyle: 'walker',
+    roamRadius: 120,
+    speed: 36,
+    eventMove: { flag: 'chainLedgerDelivered', x: 2408, y: 2478 },
+    schedule: {
+      day: { x: 2380, y: 2520, label: 'hauling water' },
+      dusk: { x: 2450, y: 2590, label: 'stacking firewood' },
+    },
+    priority: 1,
+  }),
+  make({
+    id: 'npc_pop_sada',
+    name: 'Sada',
+    role: 'Villager',
+    title: 'Lamp Lighter',
+    category: 'villager',
+    x: 2372,
+    y: 2352,
+    personality: 'Quiet, watchful, prefers the streets at dusk.',
+    background: 'Lights the square lamps and knows which windows are dark for a reason.',
+    look: { skin: '#b78c6a', hair: '#241f1b', hairStyle: 1, coat: '#574f45', accent: '#e0b263', trousers: '#322c26', build: 0.92 },
+    moveStyle: 'walker',
+    roamRadius: 90,
+    speed: 28,
+    schedule: {
+      dawn: { x: 2340, y: 2380, label: 'putting out the lamps' },
+      day: { x: 2416, y: 2392, label: 'trimming the square lamps' },
+      dusk: { x: 2430, y: 2420, label: 'lighting the lamps' },
+      night: { x: 2400, y: 2460, label: 'sitting by a lamp' },
+    },
+    priority: 1,
+  }),
+  make({
+    id: 'npc_pop_jun',
+    name: 'Jun',
+    role: 'Villager',
+    title: 'Quarter Child',
+    category: 'villager',
+    x: 2412,
+    y: 2440,
+    personality: 'Curious, loud, asks three questions per breath.',
+    background: 'One of the few children left. Plays a game of counting doors that do not open.',
+    look: { skin: '#d8ac86', hair: '#4b3323', hairStyle: 6, coat: '#6e7a5a', accent: '#d9c69e', trousers: '#42402f', height: 0.72, head: 1.14, build: 0.85, age: 0 },
+    moveStyle: 'walker',
+    roamRadius: 80,
+    speed: 46,
+    schedule: {
+      day: { x: 2420, y: 2450, label: 'counting doors' },
+      dusk: { x: 2380, y: 2470, label: 'being called home' },
+    },
+    priority: 2,
+    facing: 0.2,
+  }),
+  make({
+    id: 'npc_pop_yara',
+    name: 'Yara Mott',
+    role: 'Villager',
+    title: 'Lane Elder',
+    category: 'villager',
+    x: 2272,
+    y: 2556,
+    personality: 'Slow, sharp-eyed, tells the same story differently each time.',
+    background: 'Remembers the Quarter before the north lane emptied. Sits where she can see the whole square.',
+    look: { skin: '#c9a284', hair: '#d8d3c6', hairStyle: 2, coat: '#5a4e44', accent: '#c9b9a0', trousers: '#3b352e', build: 0.86, age: 2, height: 0.94 },
+    moveStyle: 'idle',
+    roamRadius: 14,
+    schedule: {
+      day: { x: 2272, y: 2556, label: 'watching the square' },
+      dusk: { x: 2288, y: 2530, label: 'walking home slowly' },
+    },
+    priority: 2,
+    portrait: 'orin',
+    facing: 0.1,
+  }),
+  make({
+    id: 'npc_pop_tam',
+    name: 'Tam Rook',
+    role: 'Traveller',
+    title: 'Road Trader',
+    category: 'traveller',
+    x: 2664,
+    y: 2620,
+    personality: 'Easy-going, evasive about where he came from.',
+    background: 'Arrived with a mule and no cart. Says the southern road is longer than it looks.',
+    look: { skin: '#a87b5c', hair: '#5a4a3a', hairStyle: 5, coat: '#5c5344', accent: '#c9a66b', trousers: '#3a3229', build: 1.02 },
+    moveStyle: 'idle',
+    roamRadius: 48,
+    // Appears in more than one place: dawn at the desert oasis, dusk on the coast road.
+    schedule: {
+      dawn: { x: 1272, y: 2408, label: 'trading at the oasis', region: 'desert' },
+      day: { x: 2664, y: 2620, label: 'resting the mule' },
+      dusk: { x: 2240, y: 3712, label: 'walking the coast road', region: 'coast' },
+      night: { x: 2660, y: 2624, label: 'sleeping by the wall' },
+    },
+    priority: 2,
+    facing: 3.6,
+  }),
+  make({
+    id: 'npc_pop_garrick',
+    name: 'Garrick Sorn',
+    role: 'Faction Scout',
+    title: 'Unmarked Envoy',
+    category: 'faction',
+    x: 2704,
+    y: 2296,
+    personality: 'Cold, correct, never raises his voice.',
+    background: 'Says he is a surveyor. Carries no tools and watches the north lane more than the road.',
+    look: { skin: '#8f6a52', hair: '#1f1c1a', hairStyle: 0, coat: '#332f2c', accent: '#a8483f', trousers: '#241f1c', build: 1.14, height: 1.06, age: 1 },
+    moveStyle: 'guard',
+    roamRadius: 34,
+    speed: 20,
+    // World event: if the temple record is read out, he leaves the north lane for the square.
+    eventMove: { flag: 'chainTempleRead', x: 2416, y: 2286 },
+    schedule: {
+      dawn: { x: 2704, y: 2296, label: 'observing the lane' },
+      day: { x: 2680, y: 2320, label: 'watching the north lane' },
+      night: { x: 2712, y: 2270, label: 'standing very still' },
+    },
+    priority: 2,
+    facing: 2.9,
+  }),
+  make({
+    id: 'npc_pop_vale',
+    name: 'The Ledger Woman',
+    role: 'Unlisted',
+    title: 'Unknown Resident',
+    category: 'special',
+    x: 2192,
+    y: 2618,
+    personality: 'Unhurried. Answers questions with questions.',
+    background: 'Appears at dusk by the empty houses. No household claims her, and no ledger lists her name.',
+    look: { skin: '#d3b199', hair: '#2a2624', hairStyle: 5, coat: '#3b3f42', accent: '#9fb3b8', trousers: '#282b2d', height: 1.03, build: 0.93 },
+    moveStyle: 'idle',
+    roamRadius: 10,
+    hiddenAt: ['dawn', 'day'],
+    priority: 3,
+    portrait: 'maren',
+    facing: 0.4,
+  }),
+
+  // --- Ash-Silt Reach (desert) ---
+  make({
+    id: 'npc_pop_sefi',
+    name: 'Sefi Dune',
+    role: 'Well Keeper',
+    title: 'Oasis Well',
+    category: 'villager',
+    region: 'desert',
+    x: 1330,
+    y: 2440,
+    personality: 'Practical, unhurried, counts water in cups.',
+    background: 'Keeps the only clean well on the oasis road. Knows which travellers are walking in circles.',
+    look: { skin: '#b07f56', hair: '#3a2c21', hairStyle: 3, coat: '#7a6448', accent: '#d8b678', trousers: '#3c332a', build: 1.02, age: 1 },
+    moveStyle: 'walker',
+    roamRadius: 40,
+    speed: 22,
+    schedule: {
+      dawn: { x: 1330, y: 2440, label: 'drawing water' },
+      day: { x: 1352, y: 2418, label: 'sitting by the well' },
+      dusk: { x: 1320, y: 2460, label: 'closing the well' },
+      night: { x: 1320, y: 2460, label: 'sleeping by the well' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_halda',
+    name: 'Halda Renn',
+    role: 'Sand Guide',
+    title: 'Road Walker',
+    category: 'traveller',
+    region: 'desert',
+    x: 900,
+    y: 2320,
+    personality: 'Direct, weather-beaten, gives directions in paces.',
+    background: 'Walks the open sand between the oasis and the buried monument. Does not use the marked road.',
+    look: { skin: '#a46f4a', hair: '#2b2119', hairStyle: 4, coat: '#8a6c4a', accent: '#e0b263', trousers: '#3a3028', build: 0.94, age: 2 },
+    moveStyle: 'walker',
+    roamRadius: 55,
+    speed: 26,
+    schedule: {
+      dawn: { x: 1080, y: 2240, label: 'walking the sand' },
+      day: { x: 980, y: 2160, label: 'reading the wind' },
+      dusk: { x: 900, y: 2320, label: 'watching the sun go' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_oret',
+    name: 'Oret Vahl',
+    role: 'Column Watcher',
+    title: 'Monument Watcher',
+    category: 'researcher',
+    region: 'desert',
+    x: 1060,
+    y: 1800,
+    personality: 'Quiet, exact, talks to stone more than to people.',
+    background: 'Counts the standing columns of the buried terrace. Has counted them twice and got different answers.',
+    look: { skin: '#c79a74', hair: '#4c3b2c', hairStyle: 2, coat: '#6b5a45', accent: '#9fd0c8', trousers: '#3a332b', build: 0.9, age: 1 },
+    moveStyle: 'idle',
+    roamRadius: 30,
+    // World event: the temple reading gives him a number to compare against.
+    eventMove: { flag: 'chainTempleRead', x: 1210, y: 2120, role: 'Count Keeper' },
+    schedule: {
+      dawn: { x: 1060, y: 1800, label: 'counting the columns' },
+      day: { x: 1030, y: 1830, label: 'sketching the terrace' },
+      dusk: { x: 1060, y: 1800, label: 'writing down a number' },
+    },
+    priority: 2,
+  }),
+
+  // --- Tideglass Coast ---
+  make({
+    id: 'npc_pop_mern',
+    name: 'Mern Tolly',
+    role: 'Dockhand',
+    title: 'Pier Hand',
+    category: 'villager',
+    region: 'coast',
+    x: 2480,
+    y: 3980,
+    personality: 'Friendly, tired, always halfway through a repair.',
+    background: 'Mends nets and moors the few boats that still come in. Says the tide has been late for a month.',
+    look: { skin: '#8f6547', hair: '#241f1b', hairStyle: 0, coat: '#4d5f60', accent: '#b7c9a8', trousers: '#2e3739', build: 1.08, age: 1 },
+    moveStyle: 'worker',
+    roamRadius: 35,
+    schedule: {
+      dawn: { x: 2480, y: 3980, label: 'checking the moorings' },
+      day: { x: 2510, y: 3960, label: 'mending a net' },
+      dusk: { x: 2420, y: 3990, label: 'walking the pier' },
+      night: { x: 2420, y: 3990, label: 'watching the water' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_sable',
+    name: 'Sable Iri',
+    role: 'Tide Reader',
+    title: 'Channel Watcher',
+    category: 'researcher',
+    region: 'coast',
+    x: 2160,
+    y: 3480,
+    personality: 'Calm, watchful, writes before she speaks.',
+    background: 'Marks the height of the channel twice a day. The marks have stopped agreeing with the moon.',
+    look: { skin: '#d0a684', hair: '#5b4a3a', hairStyle: 5, coat: '#3f5a5c', accent: '#8fd6cd', trousers: '#2b3638', build: 0.92, age: 1 },
+    moveStyle: 'idle',
+    roamRadius: 28,
+    // World event: the delivered ledger gives her a reason to walk to the pier.
+    eventMove: { flag: 'chainLedgerDelivered', x: 2260, y: 3740 },
+    schedule: {
+      dawn: { x: 2160, y: 3480, label: 'reading the tide line' },
+      day: { x: 2140, y: 3510, label: 'marking the channel' },
+      dusk: { x: 2160, y: 3480, label: 'writing a height' },
+      night: { x: 2160, y: 3480, label: 'watching the water rise' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_corin',
+    name: 'Corin Fenn',
+    role: 'Beacon Keeper',
+    title: 'Harbor Watch',
+    category: 'guard',
+    region: 'coast',
+    x: 2300,
+    y: 4130,
+    personality: 'Formal, tired, keeps the light before himself.',
+    background: 'Keeps the harbor beacon lit. Has seen no ship for eleven nights and still lights it.',
+    look: { skin: '#b98b63', hair: '#302721', hairStyle: 1, coat: '#3c4b52', accent: '#d9c69e', trousers: '#2a3136', build: 1.05, age: 2 },
+    moveStyle: 'guard',
+    roamRadius: 45,
+    speed: 24,
+    schedule: {
+      dawn: { x: 2300, y: 4130, label: 'putting out the beacon' },
+      day: { x: 2330, y: 4100, label: 'trimming the wick' },
+      dusk: { x: 2300, y: 4130, label: 'lighting the beacon' },
+      night: { x: 2280, y: 4150, label: 'keeping the light' },
+    },
+    priority: 2,
+  }),
+
+  // --- Emerald Canopy (rainforest) ---
+  make({
+    id: 'npc_pop_iven',
+    name: 'Iven Sarr',
+    role: 'Canopy Tracker',
+    title: 'Path Finder',
+    category: 'traveller',
+    region: 'rainforest',
+    x: 2620,
+    y: 1700,
+    personality: 'Soft-spoken, alert, stops mid-sentence to listen.',
+    background: 'Reads tracks along the canopy paths. Says the animals avoid one stretch of the old ruins.',
+    look: { skin: '#8a5f45', hair: '#2a231d', hairStyle: 6, coat: '#3f5a44', accent: '#a8d8b0', trousers: '#2e3a31', build: 0.97, age: 1 },
+    moveStyle: 'walker',
+    roamRadius: 60,
+    speed: 30,
+    schedule: {
+      dawn: { x: 2680, y: 1650, label: 'reading fresh tracks' },
+      day: { x: 2620, y: 1700, label: 'listening to the canopy' },
+      dusk: { x: 2560, y: 1680, label: 'heading back down' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_liss',
+    name: 'Liss Marrow',
+    role: 'Root Reader',
+    title: 'Stone Listener',
+    category: 'researcher',
+    region: 'rainforest',
+    x: 2080,
+    y: 1420,
+    personality: 'Patient, curious, repeats words to hear them again.',
+    background: 'Studies the Listening Stones. Believes the carvings face the river and not the sky.',
+    look: { skin: '#c59c7c', hair: '#4a3b2c', hairStyle: 2, coat: '#40544a', accent: '#9fd0b0', trousers: '#333b33', build: 0.89, age: 2 },
+    moveStyle: 'idle',
+    roamRadius: 25,
+    schedule: {
+      dawn: { x: 2080, y: 1420, label: 'listening at the stones' },
+      day: { x: 2050, y: 1400, label: 'copying the marks' },
+      night: { x: 2080, y: 1420, label: 'writing by a lamp' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_nadi',
+    name: 'Nadi Kell',
+    role: 'Ford Keeper',
+    title: 'Crossing Guide',
+    category: 'villager',
+    region: 'rainforest',
+    x: 2560,
+    y: 1430,
+    personality: 'Warm, brisk, judges every crossing by the sound of the water.',
+    background: 'Keeps the ford passable with rope and cut branches. Knows which stones move after rain.',
+    look: { skin: '#a87b58', hair: '#33261d', hairStyle: 3, coat: '#566b4c', accent: '#c9d89a', trousers: '#333a2c', build: 0.95, age: 1 },
+    moveStyle: 'worker',
+    roamRadius: 30,
+    schedule: {
+      dawn: { x: 2560, y: 1430, label: 'checking the ford' },
+      day: { x: 2590, y: 1400, label: 'repairing the rope line' },
+      dusk: { x: 2560, y: 1430, label: 'closing the crossing' },
+    },
+    priority: 1,
+  }),
+
+  // --- The Split Mesa (fractured) ---
+  make({
+    id: 'npc_pop_ova',
+    name: 'Ova Krell',
+    role: 'Mesa Watcher',
+    title: 'Seam Watch',
+    category: 'guard',
+    region: 'fractured',
+    x: 3620,
+    y: 2260,
+    personality: 'Still, blunt, counts the gap before he answers.',
+    background: 'Watches the open seam in the mesa. Says the gap is wider than it was last season.',
+    look: { skin: '#9c7054', hair: '#2c2621', hairStyle: 0, coat: '#4a4550', accent: '#b8a8c4', trousers: '#2f2c33', build: 1.1, age: 2 },
+    moveStyle: 'guard',
+    roamRadius: 50,
+    speed: 20,
+    schedule: {
+      dawn: { x: 3620, y: 2260, label: 'ending the night watch' },
+      day: { x: 3590, y: 2290, label: 'watching the split' },
+      dusk: { x: 3620, y: 2260, label: 'marking the gap' },
+      night: { x: 3640, y: 2240, label: 'keeping the lamp' },
+    },
+    priority: 2,
+  }),
+  make({
+    id: 'npc_pop_rill',
+    name: 'Rill Sable',
+    role: 'Mirror Keeper',
+    title: 'Plate Watcher',
+    category: 'researcher',
+    region: 'fractured',
+    x: 4090,
+    y: 2790,
+    personality: 'Dry, methodical, distrusts anything that lines up on the first try.',
+    background: 'Watches the paired mirror array. Two plates answer. The third stays silent.',
+    look: { skin: '#c9a284', hair: '#4e3f33', hairStyle: 4, coat: '#4e4552', accent: '#dcd4e6', trousers: '#333039', build: 0.9, age: 1 },
+    moveStyle: 'idle',
+    roamRadius: 35,
+    schedule: {
+      dawn: { x: 4090, y: 2790, label: 'checking the plates' },
+      day: { x: 4120, y: 2820, label: 'aligning the mirrors' },
+      dusk: { x: 4090, y: 2790, label: 'turning the third plate' },
+    },
+    priority: 2,
+  }),
+];
+
+/** Lines used by the generated dialogue system, by role category. */
+export const NPC_ROLE_LINES: Record<string, { greet: string[]; quarter: string[]; rumour: string[] }> = {
+  villager: {
+    greet: [
+      'Still light out. Still quiet. Both feel temporary.',
+      'You are the one who came in with the rain, yes?',
+      'The lamps are lit early tonight. Sada does that when she is nervous.',
+    ],
+    quarter: [
+      'Half the houses are empty. The other half pretend not to notice.',
+      'We keep the square swept. It is the only thing we agree on.',
+    ],
+    rumour: [
+      'Jun says one door in the north lane is warm to the touch. Children notice things.',
+      'Kest has a list of problems. If you want work, she has work.',
+    ],
+  },
+  guard: {
+    greet: ['Keep to the lit streets after dusk.', 'Nothing to report. That is the report.'],
+    quarter: ['Two watchmen for a whole quarter. We do what we can.', 'The north lane is not closed. It is just empty.'],
+    rumour: [
+      'Something moved under the lane two nights ago. Hob says it was settling timber.',
+      'The archive seal south of here was locked before any of us arrived.',
+    ],
+  },
+  merchant: {
+    greet: ['Coin first, questions after.', 'Steel, salt, lamp oil. Ask.'],
+    quarter: ['Trade is thin. People still need thread and tonics.', 'I sell to the living. There are fewer every season.'],
+    rumour: ['Oru pays for cracked tiles. Strange trade, but he pays.', 'Travellers say the coast road bends further than it should.'],
+  },
+  traveller: {
+    greet: ['Do not mind me. I am only passing.', 'Is there a well here that still runs clean?'],
+    quarter: ['This place is quieter than the road, and the road is very quiet.', 'I have seen empty towns. This one is not empty. It is waiting.'],
+    rumour: ['I came from the south. The road signs disagree with each other.', 'A woman at the coast pays for news from the east.'],
+  },
+  researcher: {
+    greet: ['Mind the survey line. Please.', 'One moment. I am counting something.'],
+    quarter: ['The paving is older than the houses. Someone built on top of a street.', 'My measurements repeat by three hand-widths. They should not.'],
+    rumour: ['The sanctum under the lane has two dates cut into the same plaster.', 'If you find a half-drawn map, I would like to copy it.'],
+  },
+  historian: {
+    greet: ['Records are not memory. Do not confuse them.', 'You are standing on a page I cannot read.'],
+    quarter: ['The Quarter’s ledgers have pages cut out. Neatly, with a straight edge.', 'Three names are struck through in three different inks.'],
+    rumour: ['The plaza stone is older than the settlement. Read it and tell me I am wrong.', 'Kest keeps a list. Lists are a kind of history.'],
+  },
+  healer: {
+    greet: ['You are bleeding. Sit.', 'Tonics are for the living. Do not waste them.'],
+    quarter: ['I treat what I can. Most of it is worry, not wounds.', 'Saltwort grows where the ground has been disturbed.'],
+    rumour: ['The water south of the square tastes of iron some mornings.', 'If you go under the lane, bring light.'],
+  },
+  blacksmith: {
+    greet: ['Do not touch the iron. It is hot.', 'Speak while I work.'],
+    quarter: ['I shoe one cart a month. It is enough.', 'The forge was here before the houses. That tells you something.'],
+    rumour: ['The old iron door under the lane has a key. Nobody forged it here.', 'A scout came asking about hinges. Wrong questions.'],
+  },
+  questgiver: {
+    greet: ['You look like someone with time.', 'I have a list. You have legs.'],
+    quarter: ['Everyone here needs something small. Small things add up.', 'I do not solve problems. I match them to people.'],
+    rumour: ['Read the plaza stone and come back. That is the errand.', 'Mira keeps the ledgers. She will not lend them.'],
+  },
+  faction: {
+    greet: ['You are not from this quarter.', 'Move along. Nothing here concerns you.'],
+    quarter: ['I am a surveyor. Nothing more.', 'The north lane is unstable. I would stay clear.'],
+    rumour: ['Ask fewer questions and you will sleep better.', 'This place was chosen for a reason. That reason is not yours.'],
+  },
+  special: {
+    greet: ['You can see me. Interesting.', 'The lamps do not reach this corner. Yet here we are.'],
+    quarter: ['The Quarter keeps its own accounts. I am one of them.', 'Some residents are listed twice. Some not at all.'],
+    rumour: ['The ledger has a page for you already. It is not finished.', 'Do not look for the final answer tonight.'],
+  },
+};
+
+/**
+ * Region-specific lines for inhabitants outside the Still Quarter.
+ * The key is "region:role". The role keeps its normal category behaviour.
+ */
+export const REGION_ROLE_LINES: Record<string, { greet: string[]; quarter: string[]; rumour: string[] }> = {
+  'desert:villager': {
+    greet: ['Water is free. Cups are not.', 'Sit in the shade. The sun will wait.'] ,
+    quarter: ['The oasis is older than the road that found it.', 'Travellers come west and forget to go back.'] ,
+    rumour: ['The temple columns lean away from something. Ask Oret.', 'Halda walks where the sand has no road.'] ,
+  },
+  'desert:traveller': {
+    greet: ['Keep to my steps and you will keep your water.', 'The sand is loud today. Walk quietly.'] ,
+    quarter: ['West of the oasis the ground is lower than the map says.', 'The wind covers every track here by morning.'] ,
+    rumour: ['A temple stands in the west with no road to it. Its columns count the wind.', 'Someone read a count aloud and the sand answered.'] ,
+  },
+  'desert:researcher': {
+    greet: ['Do not stand on the terrace line.', 'I am counting. Wait, or do not.'] ,
+    quarter: ['Twenty-two columns stand. The work mentions twenty-three.', 'The monument was buried on purpose. The sand agrees.'] ,
+    rumour: ['A stair that was counted is a stair that was built.', 'The temple record is a survey, not a prayer.'] ,
+  },
+  'coast:villager': {
+    greet: ['Mind the wet boards.', 'The tide is late. It knows that it is late.'] ,
+    quarter: ['The harbor keeps its own hour. It is not ours.', 'No ship for eleven nights. The lantern still burns.'] ,
+    rumour: ['A man reads on the coast road. Julian. He pays in margins.', 'The channel marks have stopped matching the moon. Sable is worried.'] ,
+  },
+  'coast:researcher': {
+    greet: ['Do not step past the marker.', 'The water is reading higher than it should be.'] ,
+    quarter: ['The old cistern sits under the pier road. The map has it inland.', 'The tide pauses halfway up the posts. That is not a tide.'] ,
+    rumour: ['A list came down from the Quarter and Julian read it. He has not stopped writing.', 'The beacon points west. Nothing is west of it but water.'] ,
+  },
+  'coast:guard': {
+    greet: ['Keep off the beacon steps.', 'Nothing to report. That is the report.'] ,
+    quarter: ['Two watchmen for the whole coast. We light what we can.', 'The sea road bends further than the maps allow.'] ,
+    rumour: ['A ledger reached the road today. Julian took it to the pier.', 'One boat left without a name on its mooring list.'] ,
+  },
+  'rainforest:traveller': {
+    greet: ['Stop. Listen. Something moved.', 'Walk where I walk. The roots are not all roots.'] ,
+    quarter: ['The canopy keeps its own paths and hides the straight ones.', 'The animals will not cross the old stones.'] ,
+    rumour: ['Three leaning stones face the river, not the sky. Liss is sure of it.', 'The ford rose a hand overnight. No rain fell.'] ,
+  },
+  'rainforest:researcher': {
+    greet: ['You are standing on a marking.', 'Quiet. The stones repeat what they hear.'] ,
+    quarter: ['The Listening Stones were carved to listen down, not up.', 'Roots swallowed a street here. The street was older than the trees.'] ,
+    rumour: ['The observatory faces the canopy. Why would a lens look at leaves?', 'A stair in the sand and a stair under the roots would be the same idea twice.'] ,
+  },
+  'rainforest:villager': {
+    greet: ['The ford is open. Mind the rope.', 'You are the first person down this path today.'] ,
+    quarter: ['Rope and cut branches. That is the whole road.', 'The river was quiet this morning. That is worse than loud.'] ,
+    rumour: ['Something under the roots keeps the water warm. Nadi felt it.', 'The canopy hides the old rooms better than the sand hides the temple.'] ,
+  },
+  'fractured:guard': {
+    greet: ['Do not step past the seam.', 'Stand where I can see you.'] ,
+    quarter: ['The gap is wider than it was last season. No stone fell.', 'The mesa lets go in parts. Nothing else moves.'] ,
+    rumour: ['Two mirror plates answer. The third one waits for a hand that holds nothing.', 'A list crossed the coast. Lists are how places are claimed.'] ,
+  },
+  'fractured:researcher': {
+    greet: ['Do not touch the plates.', 'I am lining up three things. Two agree.'] ,
+    quarter: ['The paired mirrors have no visible linkage. They still answer.', 'The terrace hangs beside the cliff. It has no support.'] ,
+    rumour: ['There is a door here with no lock. Yu knows it better than I do.', 'The Split Mesa was split by a survey. I would bet the temple record on it.'] ,
+  },
+};
+
+/** One-line reactions to the connected threads, by region. */
+export const REGION_CHAIN_NOTES: Record<
+  string,
+  { temple?: string; ledger?: string }
+> = {
+  settlement: {
+    temple: 'The temple work was read out. Some of us would rather it had stayed in the sand.',
+    ledger: 'Two houses on Kest’s list are empty. Nobody wants to say which two.',
+  },
+  desert: {
+    temple: 'You came from the counted temple. The columns out here lean away from it.',
+    ledger: 'A list crossed the sand today. Lists make the desert nervous.',
+  },
+  coast: {
+    temple: 'The temple work is read out? Then the tide will have an opinion about it.',
+    ledger: 'Julian read a list on the road today. He has not stopped writing since.',
+  },
+  rainforest: {
+    temple: 'A stair in the sand. The roots here keep a stair too, and no one counted that one.',
+    ledger: 'A list left the Quarter. The canopy keeps its own list, in root.',
+  },
+  fractured: {
+    temple: 'The temple record is out. The mesa keeps no records. It keeps seams.',
+    ledger: 'A list went to the coast. The mesa was already split before that.',
+  },
+};
+
+export function getPopulationForRegion(region: string): NPCEntity[] {
+  return STILL_QUARTER_POPULATION.filter((n) => n.region === region);
+}
