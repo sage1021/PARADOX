@@ -1,0 +1,34 @@
+name: Publish live Phase 4B QA images
+"on":
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fetch images
+        run: |
+          set -euo pipefail
+          mkdir -p PARADOX/qa
+          curl -fL --retry 3 -o PARADOX/qa/phase4b-live-sand-burrower-burrow.png https://www.codebuff.com/api/v1/generate-image/2505d0bc-7151-490f-b31a-72af44e26c03.jpg
+          curl -fL --retry 3 -o PARADOX/qa/phase4b-live-sand-burrower-windup.png https://www.codebuff.com/api/v1/generate-image/eafeeb86-df8c-46a5-b43b-5739fefe2741.jpg
+          curl -fL --retry 3 -o PARADOX/qa/phase4b-live-sand-burrower-charge.png https://www.codebuff.com/api/v1/generate-image/1057ad1e-f7cd-4521-8db0-b7a0ca54094e.jpg
+          printf 'e59210c485bcdd52454fbb9a388e016a88c1f027b25ef1f5fafa8f9222e36656  PARADOX/qa/phase4b-live-sand-burrower-burrow.png\nb1e007a4c69c9a4a9ae8350e39dcc9e46c2bae8c1691d11dba0de1eba084c46b  PARADOX/qa/phase4b-live-sand-burrower-windup.png\n1b309d6af60577dcd0296d76a4135970fba1df28141f507eddee0bc9f597d524  PARADOX/qa/phase4b-live-sand-burrower-charge.png\n' | sha256sum -c
+      - name: Commit images and remove workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PARADOX/qa/phase4b-live-sand-burrower-burrow.png PARADOX/qa/phase4b-live-sand-burrower-windup.png PARADOX/qa/phase4b-live-sand-burrower-charge.png
+          git rm .github/workflows/publish-live-phase4b-qa-images.yml
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Add live Phase 4B Sand Burrower QA screenshots"
+          git push origin main
