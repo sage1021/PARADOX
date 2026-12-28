@@ -126,8 +126,8 @@ export class ParadoxRenderer {
   private dungeonRenderer = new DungeonRenderer();
   private drawPool: DrawEntry[] = [];
   private drawCount = 0;
-  /** True while the base world is rasterised into the low-res pixel buffer; text is deferred to renderOverlay. */
-  private pixelMode = false;
+  /** True while the base scene is drawn; text and labels are deferred to renderOverlay. */
+  private deferOverlay = false;
   private minimapBase: HTMLCanvasElement | null = null;
   private minimapSize = 0;
   private vignetteCache = new Map<PlayableCharacterId, HTMLCanvasElement>();
@@ -153,7 +153,7 @@ export class ParadoxRenderer {
   }
 
   public render(ctx: CanvasRenderingContext2D, w: number, h: number, state: RenderState): void {
-    this.pixelMode = true;
+    this.deferOverlay = true;
     labelState.suppressInWorld = true;
     if (state.inInterior && state.dungeon) {
       this.renderInterior(ctx, w, h, state, state.dungeon);
@@ -680,11 +680,10 @@ export class ParadoxRenderer {
   }
 
   /**
-   * Full-resolution text and prompt layer drawn after the pixel pass has been
-   * upscaled, so labels stay crisp while the world underneath keeps its chunky pixels.
+   * Text and prompt layer drawn after the full-resolution world pass.
    */
   public renderOverlay(ctx: CanvasRenderingContext2D, w: number, h: number, state: RenderState): void {
-    this.pixelMode = false;
+    this.deferOverlay = false;
     labelState.suppressInWorld = false;
     const camX = state.cameraX + state.shakeX;
     const camY = state.cameraY + state.shakeY;
@@ -879,7 +878,7 @@ export class ParadoxRenderer {
     }
     ctx.stroke();
 
-    if (!this.pixelMode) this.drawSettlementPlazaLabels(ctx);
+    if (!this.deferOverlay) this.drawSettlementPlazaLabels(ctx);
     ctx.restore();
   }
 
@@ -1688,7 +1687,7 @@ export class ParadoxRenderer {
   }
 
   private drawFloatingTexts(ctx: CanvasRenderingContext2D, list: FloatingText[]): void {
-    if (this.pixelMode) return;
+    if (this.deferOverlay) return;
     ctx.textAlign = 'center';
     for (let i = 0; i < list.length; i++) {
       const ft = list[i];
@@ -1704,7 +1703,7 @@ export class ParadoxRenderer {
   }
 
   private drawWorldPrompt(ctx: CanvasRenderingContext2D, prompt: InteractPrompt, time: number): void {
-    if (this.pixelMode) return;
+    if (this.deferOverlay) return;
     const bob = Math.sin(time * 3.8) * 2.5;
     const text = `[${prompt.key}] ${prompt.label}`;
     ctx.font = '600 11px "Inter", sans-serif';
@@ -1817,7 +1816,7 @@ export class ParadoxRenderer {
     ctx.closePath();
     ctx.stroke();
     ctx.restore();
-    if (name && !this.pixelMode) {
+    if (name && !this.deferOverlay) {
       ctx.save();
       ctx.font = '600 9px "JetBrains Mono", monospace';
       ctx.fillStyle = 'rgba(232, 223, 200, 0.82)';
@@ -1900,7 +1899,7 @@ export class ParadoxRenderer {
     ctx.ellipse(ex, ey + 4, 26, 13, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (!this.pixelMode) {
+    if (!this.deferOverlay) {
       ctx.font = '600 10px "JetBrains Mono", monospace';
       ctx.fillStyle = '#e8d49c';
       ctx.textAlign = 'center';
