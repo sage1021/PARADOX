@@ -1,0 +1,31 @@
+name: Export PARADOX 2D source
+on:
+  push:
+    branches:
+      - visual/illustrated-2d-art-direction
+    paths:
+      - '.github/workflows/export-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out complete repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Create source archive
+        run: |
+          git archive --format=zip --prefix=PARADOX-2D/ HEAD -o PARADOX-2D-source.zip
+          ls -lh PARADOX-2D-source.zip
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: PARADOX-2D-source
+          path: PARADOX-2D-source.zip
+          if-no-files-found: error
+          retention-days: 30
