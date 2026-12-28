@@ -1,9 +1,6 @@
-# PARADOX — 2D pixel build
+# PARADOX — Illustrated 2D build
 
-PARADOX is an open-world, story-driven action RPG. This folder holds the **2D
-pixel build** of PARADOX: a complete, playable pixel-art continent drawn on a
-Canvas 2D buffer with React UI on top. It shares the PARADOX name, title
-treatment and pixel-art direction with the 3D build in `../PARADOX-3D/`.
+PARADOX is an open-world, story-driven action RPG. This folder holds the active **2D build** of PARADOX, drawn with Canvas 2D and React UI. The approved visual direction is lush, hand-drawn illustrated 2D RPG art. Pixel-art post-processing has been removed; the remaining procedural terrain, character and interior drawings are transitional and still need replacement/refinement with approved illustrated assets.
 
 Five regions surround one buried record. You explore the Still Quarter and the
 four lands around it, fight anomalies, read what the land keeps, and decide
@@ -12,7 +9,7 @@ which version of it walks away.
 | Document | What it covers |
 | --- | --- |
 | `README.md` (this file) | Overview, run steps, content, saves, structure |
-| [`PIXEL_ART.md`](PIXEL_ART.md) | The pixel pipeline, palette, grade, ink outlines, sprites and dungeon light |
+| [`PIXEL_ART.md`](PIXEL_ART.md) | Official illustrated 2D art standard and migration requirements |
 | [`CHARACTERS.md`](CHARACTERS.md) | The ten established characters, their sheet looks, roles and palettes |
 | [`CONTROLS.md`](CONTROLS.md) | Every key, mouse button and menu option |
 | [`QA.md`](QA.md) | Checks run, results, the bug found and fixed, and open gaps |
@@ -111,7 +108,7 @@ completion reward. Stand in the entry room and press **F** to leave.
 - **Quests**: main quest line, character quests, region quests, side quests and
   quest chains. The journal lists active, completed and tracked quests.
 - **Codex**: records, lore, roster, dungeon journal, controls reference.
-- **Continent Atlas** (`M`): region badges, pixel chart grid with fog, legend,
+- **Continent Atlas** (`M`): region badges, charted region grid with fog, legend,
   current location, region guide, Waystones (fast travel) and charted
   landmarks.
 - **World life**: day phases (dawn, day, dusk, night, 7-minute loop), weather
@@ -120,28 +117,22 @@ completion reward. Stand in the entry room and press **F** to leave.
 - **Audio**: procedural region chords, UI, combat, pickups, puzzle and anomaly
   sounds, mute toggle.
 
-### Pixel presentation
+### Visual direction
 
-The whole world is drawn through a low-resolution pixel pass, then crisp text
-is drawn on top. In short:
+The official target is a cohesive hand-drawn illustrated 2D RPG: lush natural
+landscapes, organic terrain transitions, detailed regional architecture and
+props, expressive character sprites, and consistent illustrated environments
+and interiors. Pixelation, low-resolution scene buffers, palette quantisation
+and nearest-neighbour upscaling are prohibited. The pixel post-processing pass
+has been removed. Existing procedural art is not yet a finished conversion and
+must be progressively replaced with approved illustrated production assets.
 
-- 64-colour continent palette in ordered ramps, no dithering.
-- Saturation 1.14, contrast 1.07 with a warm bias, soft S-curve.
-- Dark navy ink outline on strong luminance edges.
-- Pixel grid height 180 / 240 / 320 px for low / medium / high quality.
-- Redrawn clumped trees, timber houses, moss ruins, bridges and pixel ground
-  detail.
-- Dungeon lighting: blue multiply shadow, warm ember pool around the player and
-  exit, cold crystal glints on uncollected objects.
-- Crisp full-resolution overlay for prompts, names, speech bubbles, floating
-  numbers, EXIT and plaza labels.
-
-Details, values and tuning notes are in [`PIXEL_ART.md`](PIXEL_ART.md).
+The full visual standard and migration sequence are in [`PIXEL_ART.md`](PIXEL_ART.md).
 
 ### Title menu and settings
 
 `src/components/TitleMenu.tsx` is a cinematic title screen over the live Still
-Quarter scene: emblem, kicker `PARADOX · 2D PIXEL BUILD`, large `PARADOX`
+Quarter scene: emblem, kicker `PARADOX · ILLUSTRATED 2D RPG`, large `PARADOX`
 wordmark, tagline, premise and numbered rows.
 
 - **Continue** appears only when a save exists.
