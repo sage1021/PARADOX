@@ -9,20 +9,19 @@ PARADOX focuses on exploration, combat, mystery, discovery, character developmen
 
 ## Playable builds
 
-- `PARADOX-3D/` — the 3D game build (Three.js, TypeScript, Vite). This is the game direction. It uses a pixel-art presentation layer over a real 3D world.
+- `PARADOX-3D/` — an experimental/legacy 3D prototype (Three.js, TypeScript, Vite). It is not the current production direction.
   Docs: [PARADOX-3D/README.md](PARADOX-3D/README.md), [PARADOX-3D/PIXEL_ART.md](PARADOX-3D/PIXEL_ART.md), [PARADOX-3D/ART_PIPELINE.md](PARADOX-3D/ART_PIPELINE.md), [PARADOX-3D/CONTROLS.md](PARADOX-3D/CONTROLS.md), [PARADOX-3D/EVALUATION.md](PARADOX-3D/EVALUATION.md).
-- `PARADOX/` — the 2D pixel build (React 19, Canvas 2D, Vite, TypeScript). A complete playable pixel-art continent used to test rules, content and the art direction. It carries the PARADOX name and title treatment.
+- `PARADOX/` — the active 2D game prototype (React 19, Canvas 2D, Vite, TypeScript). Its approved production art direction is lush, hand-drawn illustrated 2D RPG art; pixel-art rendering is deprecated.
   Docs: [PARADOX/README.md](PARADOX/README.md), [PARADOX/CHARACTERS.md](PARADOX/CHARACTERS.md), [PARADOX/PIXEL_ART.md](PARADOX/PIXEL_ART.md), [PARADOX/CONTROLS.md](PARADOX/CONTROLS.md), [PARADOX/QA.md](PARADOX/QA.md).
   Character reference sheet: [PARADOX/assets/characters/character-sheet.png](PARADOX/assets/characters/character-sheet.png).
 
-### What the 2D pixel build contains
+### What the 2D prototype contains
 
 - A 4800 × 4800 continent with five regions: The Still Quarter, Ash-Silt Reach,
   Emerald Canopy, The Split Mesa and Tideglass Coast.
 - Three playable characters (Jon, Vivian, Yu), story NPCs, and scheduled
   regional townsfolk with a population density setting.
-- Three common enemy types, three two-phase elites, and a 64-colour pixel pass
-  with ink outlines, clumped trees, redrawn houses and torch-lit dungeons.
+- Three common enemy types, three two-phase elites, and a renderer with cached terrain, clumped trees, redrawn houses and torch-lit dungeons. The illustrated asset overhaul is in progress.
 - Four dungeons: The Buried Sanctum, Whispering Cavern, Sun-Bleached Sanctum
   and Buried Archive Annex, each with rooms, puzzles, doors, traps, enemies and
   collectibles.
@@ -44,7 +43,7 @@ npm run dev
 - `docs/modules/PARADOX_Module8_EnemyAI_Performance_Updated.md` — Enemy AI design and implementation notes.
 - `docs/modules/PARADOX_Module9_Inventory_Performance_Updated.md` — Inventory system design and implementation notes.
 - `PARADOX-3D/` — the 3D game build, its documentation and QA screenshots.
-- `PARADOX/` — the 2D pixel build, its documentation, QA screenshots and tests record.
+- `PARADOX/` — the active 2D prototype, its documentation, QA screenshots and test records.
 
 ## Technical baseline
 - Engine: Unity 6.3 LTS.
@@ -54,8 +53,7 @@ npm run dev
 - Integrated graphics must be supported through scalable rendering settings; a dedicated GPU is not a mandatory design assumption.
 
 ## Project status
-This repository contains project documentation, the 3D game build and the 2D
-pixel build. The Unity module documents are implementation plans and require
+This repository contains project documentation, an experimental 3D prototype and the active 2D game prototype. The Unity module documents are implementation plans and require
 integration, compilation, profiling, and testing in the actual Unity project
 before their systems can be considered complete. Region names, dungeon content
 and several records in the web builds are marked `[Proposal]` and are not
