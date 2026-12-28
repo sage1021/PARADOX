@@ -1,1 +1,136 @@
-PLACEHOLDER_WILL_REPLACE
+// Painted animation-sheet data for the ten PARADOX characters.
+// Official 2688x1512 sheets (Jon, Yu, Vivian) use explicit frame rectangles cut from
+// the alpha outline, each clip from its own sheet file. The other seven use painted
+// sheets repacked into clean per-figure cells. Frame entry: [sx, sy, w, h, anchorX, anchorY].
+
+export interface HeroClipData {
+  src: string;
+  frames: number[][];
+  fps: number;
+  loop: boolean;
+  /** World pixels per source pixel for this clip. */
+  scale: number;
+}
+
+export const HERO_CLIPS: Record<string, Record<string, HeroClipData>> = {
+  jon: {
+    idle: { src: '/assets/characters/jon/1798339987594.png', frames: [[176,263,320,1075,159,1075],[814,263,390,1075,194,1075],[1470,263,438,1075,218,1075],[2208,263,306,1075,152,1075]], fps: 5, loop: true, scale: 0.0577 },
+    walk: { src: '/assets/characters/jon/1798339927055.png', frames: [[30,495,280,536,139,536],[432,495,160,536,79,536],[700,495,278,536,138,536],[1084,495,186,536,92,536],[1372,495,280,536,139,536],[1736,495,240,536,119,536],[2044,495,278,536,138,536],[2428,495,186,536,92,536]], fps: 9, loop: true, scale: 0.1157 },
+    run: { src: '/assets/characters/jon/1798339965318.png', frames: [[36,564,306,408,152,408],[380,564,232,408,115,408],[688,564,306,408,152,408],[1018,564,314,408,156,408],[1364,564,304,408,151,408],[1742,564,182,408,90,408],[2022,564,292,408,145,408],[2338,564,314,408,156,408]], fps: 14, loop: true, scale: 0.152 },
+    attack: { src: '/assets/characters/jon/1798340011290.png', frames: [[76,504,318,525,158,525],[466,504,340,525,169,525],[888,504,462,525,230,525],[1356,504,486,525,242,525],[1864,504,348,525,173,525],[2296,504,318,525,158,525]], fps: 11, loop: false, scale: 0.1284 },
+    dodge: { src: '/assets/characters/jon/1798340049772.png', frames: [[68,523,336,503,167,503],[518,523,350,503,174,503],[924,523,398,503,198,503],[1372,523,396,503,197,503],[1826,523,390,503,194,503],[2314,523,306,503,152,503]], fps: 12, loop: false, scale: 0.134 },
+    ability: { src: '/assets/characters/jon/1798340308452.png', frames: [[50,559,270,395,134,395],[340,559,280,395,139,395],[686,559,310,395,154,395],[1010,559,250,395,124,395],[1260,559,442,395,220,395],[1708,559,333,395,166,395],[2041,559,279,395,139,395],[2348,559,278,395,138,395]], fps: 10, loop: false, scale: 0.1706 },
+    hit: { src: '/assets/characters/jon/1798340097897.png', frames: [[64,304,616,941,307,941],[680,304,664,941,331,941],[1430,304,546,941,272,941],[2102,304,480,941,239,941]], fps: 8, loop: false, scale: 0.0659 },
+    death: { src: '/assets/characters/jon/1798340279675.png', frames: [[70,496,310,518,154,518],[538,496,264,518,131,518],[932,496,372,518,185,518],[1358,496,426,518,212,518],[1806,496,422,518,210,518],[2252,496,426,518,212,518]], fps: 8, loop: false, scale: 0.1197 },
+    interact: { src: '/assets/characters/jon/1798340125727 (1).png', frames: [[88,336,420,964,209,964],[720,336,500,964,249,964],[1388,336,512,964,255,964],[2216,336,298,964,148,964]], fps: 7, loop: false, scale: 0.0643 },
+    idle2: { src: '/assets/characters/jon/1798340256486.png', frames: [[166,363,300,958,149,958],[636,363,356,958,177,958],[1202,363,290,958,144,958],[1720,363,288,958,143,958],[2238,363,288,958,143,958]], fps: 5, loop: true, scale: 0.0647 },
+  },
+  yu: {
+    idle: { src: '/assets/characters/yu/1798338745386.png', frames: [[98,282,498,1060,248,1060],[670,282,642,1060,320,1060],[1384,282,602,1060,300,1060],[2142,282,408,1060,203,1060]], fps: 5, loop: true, scale: 0.0585 },
+    walk: { src: '/assets/characters/yu/1798339001372.png', frames: [[18,479,306,588,152,588],[426,479,214,588,106,588],[748,479,202,588,100,588],[1018,479,308,588,153,588],[1362,479,304,588,151,588],[1768,479,214,588,106,588],[2090,479,202,588,100,588],[2364,479,306,588,152,588]], fps: 9, loop: true, scale: 0.1054 },
+    run: { src: '/assets/characters/yu/1798338943065.png', frames: [[48,532,327,484,163,484],[375,532,323,484,161,484],[752,532,242,484,120,484],[1014,532,354,484,176,484],[1378,532,274,484,136,484],[1688,532,294,484,146,484],[2000,532,318,484,158,484],[2318,532,326,484,162,484]], fps: 14, loop: true, scale: 0.1281 },
+    attack: { src: '/assets/characters/yu/1798338874516.png', frames: [[50,561,276,393,137,393],[356,561,338,393,168,393],[694,561,300,393,149,393],[994,561,350,393,174,393],[1352,561,298,393,148,393],[1650,561,342,393,170,393],[2080,561,292,393,145,393],[2372,561,292,393,145,393]], fps: 11, loop: false, scale: 0.1715 },
+    dodge: { src: '/assets/characters/yu/1798338836962.png', frames: [[78,500,370,541,184,541],[486,500,418,541,208,541],[930,500,428,541,213,541],[1388,500,392,541,195,541],[1780,500,442,541,220,541],[2256,500,358,541,178,541]], fps: 12, loop: false, scale: 0.1246 },
+    ability: { src: '/assets/characters/yu/1798339247508.png', frames: [[36,526,290,427,144,427],[372,526,276,427,137,427],[680,526,302,427,150,427],[990,526,326,427,162,427],[1316,526,421,427,210,427],[1737,526,296,427,147,427],[2033,526,316,427,157,427],[2349,526,315,427,157,427]], fps: 10, loop: false, scale: 0.1578 },
+    hit: { src: '/assets/characters/yu/1798339192284.png', frames: [[122,451,400,707,199,707],[666,451,388,707,193,707],[1190,451,386,707,192,707],[1744,451,360,707,179,707],[2284,451,352,707,175,707]], fps: 8, loop: false, scale: 0.0877 },
+    death: { src: '/assets/characters/yu/1798339216559.png', frames: [[26,581,384,394,191,394],[420,581,414,394,206,394],[834,581,429,394,214,394],[1263,581,467,394,233,394],[1756,581,428,394,213,394],[2214,581,436,394,217,394]], fps: 8, loop: false, scale: 0.1574 },
+    interact: { src: '/assets/characters/yu/1798338814922.png', frames: [[104,384,496,784,247,784],[766,384,514,784,256,784],[1388,384,586,784,292,784],[2128,384,482,784,240,784]], fps: 7, loop: false, scale: 0.0791 },
+    idle2: { src: '/assets/characters/yu/1798338924356.png', frames: [[148,211,402,1151,200,1151],[658,211,630,1151,314,1151],[1386,211,644,1151,321,1151],[2142,211,398,1151,198,1151]], fps: 5, loop: true, scale: 0.0539 },
+  },
+  vivian: {
+    idle: { src: '/assets/characters/vivian/1798364632992.png', frames: [[106,162,324,1285,161,1285],[534,162,328,1285,163,1285],[960,162,340,1285,169,1285],[1392,162,334,1285,166,1285],[1822,162,336,1285,167,1285],[2264,162,326,1285,162,1285]], fps: 5, loop: true, scale: 0.0482 },
+    walk: { src: '/assets/characters/vivian/1798364662854.png', frames: [[52,451,312,692,155,692],[448,451,198,692,98,692],[684,451,322,692,160,692],[1022,451,310,692,154,692],[1348,451,312,692,155,692],[1744,451,200,692,99,692],[1980,451,324,692,161,692],[2316,451,312,692,155,692]], fps: 9, loop: true, scale: 0.0896 },
+    run: { src: '/assets/characters/vivian/1798364602813.png', frames: [[52,515,354,510,176,510],[434,515,238,510,118,510],[686,515,314,510,156,510],[1000,515,336,510,167,510],[1358,515,354,510,176,510],[1740,515,236,510,117,510],[1992,515,314,510,156,510],[2306,515,336,510,167,510]], fps: 14, loop: true, scale: 0.1216 },
+    attack: { src: '/assets/characters/vivian/1798364713996.png', frames: [[52,504,280,523,139,523],[374,504,340,523,169,523],[714,504,334,523,166,523],[1048,504,280,523,139,523],[1328,504,434,523,216,523],[1772,504,349,523,174,523],[2121,504,245,523,122,523],[2428,504,178,523,88,523]], fps: 11, loop: false, scale: 0.1289 },
+    dodge: { src: '/assets/characters/vivian/1798364759286.png', frames: [[74,427,384,726,191,726],[528,427,400,726,199,726],[928,427,433,726,216,726],[1361,427,421,726,210,726],[1806,427,380,726,189,726],[2236,427,378,726,188,726]], fps: 12, loop: false, scale: 0.0928 },
+    ability: { src: '/assets/characters/vivian/1798364342329.png', frames: [[62,419,230,738,114,738],[386,419,252,738,125,738],[666,419,294,738,146,738],[960,419,407,738,203,738],[1367,419,291,738,145,738],[1684,419,328,738,163,738],[2036,419,292,738,145,738],[2390,419,254,738,126,738]], fps: 10, loop: false, scale: 0.0913 },
+    hit: { src: '/assets/characters/vivian/1798364965447.png', frames: [[104,273,542,1075,270,1075],[748,273,544,1075,271,1075],[1378,273,576,1075,287,1075],[2042,273,544,1075,271,1075]], fps: 8, loop: false, scale: 0.0577 },
+    death: { src: '/assets/characters/vivian/1798364441921.png', frames: [[106,483,320,550,159,550],[542,483,334,550,166,550],[950,483,376,550,187,550],[1354,483,412,550,205,550],[1786,483,416,550,207,550],[2214,483,422,550,210,550]], fps: 8, loop: false, scale: 0.1127 },
+    interact: { src: '/assets/characters/vivian/1798365012907.png', frames: [[82,248,647,1101,323,1101],[729,248,637,1101,318,1101],[1436,248,576,1101,287,1101],[2156,248,402,1101,200,1101]], fps: 7, loop: false, scale: 0.0563 },
+    idle2: { src: '/assets/characters/vivian/1798364381714.png', frames: [[54,153,538,1304,268,1304],[722,153,538,1304,268,1304],[1386,153,584,1304,291,1304],[2062,153,538,1304,268,1304]], fps: 5, loop: true, scale: 0.0475 },
+  },
+  karim: {
+    idle: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[13,26,104,222,51,221],[143,26,83,220,40,219],[273,26,84,221,41,220],[403,26,87,221,42,220],[533,26,96,221,47,220],[663,26,86,221,42,220],[793,26,85,222,41,221],[923,26,88,221,43,220]], fps: 5, loop: true, scale: 0.2805 },
+    idle2: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[403,26,87,221,42,220],[533,26,96,221,47,220],[663,26,86,221,42,220],[793,26,85,222,41,221]], fps: 5, loop: true, scale: 0.2805 },
+    walk: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[13,275,101,209,49,208],[148,275,87,210,42,209],[283,275,96,207,47,206],[418,275,109,208,53,207],[553,275,103,208,50,207],[688,275,103,207,50,206],[823,275,88,209,43,208]], fps: 9, loop: true, scale: 0.2805 },
+    run: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[13,275,101,209,49,208],[148,275,87,210,42,209],[283,275,96,207,47,206],[418,275,109,208,53,207],[553,275,103,208,50,207],[688,275,103,207,50,206],[823,275,88,209,43,208]], fps: 13, loop: true, scale: 0.2805 },
+    attack: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[853,512,177,244,87,243],[1063,512,169,233,83,232],[1273,512,171,244,84,243],[1273,512,171,244,84,243],[1273,512,171,244,84,243]], fps: 10, loop: false, scale: 0.2805 },
+    ability: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[853,512,177,244,87,243],[1063,512,169,233,83,232],[1273,512,171,244,84,243],[1273,512,171,244,84,243]], fps: 8, loop: false, scale: 0.2805 },
+    dodge: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[223,512,114,224,56,223],[433,512,138,223,68,222],[643,512,184,221,91,220]], fps: 12, loop: false, scale: 0.2805 },
+    hit: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[143,26,83,220,40,219]], fps: 6, loop: false, scale: 0.2805 },
+    death: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[418,275,109,208,53,207],[553,275,103,208,50,207],[688,275,103,207,50,206]], fps: 7, loop: false, scale: 0.2805 },
+    interact: { src: '/assets/characters/heroes/karim-sheet.png', frames: [[13,26,104,222,51,221],[143,26,83,220,40,219],[273,26,84,221,41,220],[403,26,87,221,42,220]], fps: 6, loop: false, scale: 0.2805 },
+  },
+  julian: {
+    idle: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[13,26,108,344,53,343],[188,26,133,337,65,336]], fps: 2.5, loop: true, scale: 0.1808 },
+    idle2: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[13,26,108,344,53,343],[188,26,133,337,65,336]], fps: 3, loop: true, scale: 0.1808 },
+    walk: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[363,26,136,340,67,339],[538,26,132,340,65,339],[713,26,149,336,73,335],[888,26,128,343,63,342],[1063,26,132,342,65,341]], fps: 9, loop: true, scale: 0.1808 },
+    run: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[363,26,136,340,67,339],[538,26,132,340,65,339],[713,26,149,336,73,335],[888,26,128,343,63,342],[1063,26,132,342,65,341]], fps: 13, loop: true, scale: 0.1808 },
+    attack: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[673,397,152,289,75,288],[893,397,159,287,78,286],[1113,397,178,286,88,285],[1333,397,194,281,96,280],[1333,397,194,281,96,280]], fps: 9, loop: false, scale: 0.1808 },
+    ability: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[673,397,152,289,75,288],[893,397,159,287,78,286],[1113,397,178,286,88,285],[1333,397,194,281,96,280],[1333,397,194,281,96,280]], fps: 8, loop: false, scale: 0.1808 },
+    dodge: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[363,26,136,340,67,339],[538,26,132,340,65,339]], fps: 12, loop: false, scale: 0.1808 },
+    hit: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[13,397,118,295,58,294]], fps: 6, loop: false, scale: 0.1808 },
+    death: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[893,397,159,287,78,286],[1113,397,178,286,88,285],[1333,397,194,281,96,280]], fps: 7, loop: false, scale: 0.1808 },
+    interact: { src: '/assets/characters/heroes/julian-sheet.png', frames: [[13,26,108,344,53,343],[188,26,133,337,65,336]], fps: 4, loop: false, scale: 0.1808 },
+  },
+  mera: {
+    idle: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,26,82,220,40,219],[139,26,100,219,49,218],[265,26,87,219,42,218],[391,26,97,219,47,218],[517,26,84,220,41,219],[643,26,83,219,40,218],[769,26,82,221,40,220]], fps: 4, loop: true, scale: 0.2818 },
+    idle2: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[265,26,87,219,42,218],[391,26,97,219,47,218],[517,26,84,220,41,219],[643,26,83,219,40,218]], fps: 4, loop: true, scale: 0.2818 },
+    walk: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,274,107,209,52,208],[192,274,115,209,56,208],[371,274,133,208,65,207],[550,274,132,208,65,207],[729,274,107,208,52,207]], fps: 8, loop: true, scale: 0.2818 },
+    run: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,274,107,209,52,208],[192,274,115,209,56,208],[371,274,133,208,65,207],[550,274,132,208,65,207],[729,274,107,208,52,207]], fps: 12, loop: true, scale: 0.2818 },
+    attack: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[327,512,96,217,47,216],[484,512,113,218,55,217],[641,512,124,225,61,224],[798,512,117,216,57,215],[955,512,131,215,64,214]], fps: 9, loop: false, scale: 0.2818 },
+    ability: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,512,106,215,52,214],[641,512,124,225,61,224],[798,512,117,216,57,215],[955,512,131,215,64,214],[955,512,131,215,64,214]], fps: 8, loop: false, scale: 0.2818 },
+    dodge: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,274,107,209,52,208],[192,274,115,209,56,208]], fps: 12, loop: false, scale: 0.2818 },
+    hit: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[139,26,100,219,49,218]], fps: 6, loop: false, scale: 0.2818 },
+    death: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[371,274,133,208,65,207],[550,274,132,208,65,207],[729,274,107,208,52,207]], fps: 7, loop: false, scale: 0.2818 },
+    interact: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,26,82,220,40,219],[139,26,100,219,49,218],[265,26,87,219,42,218]], fps: 5, loop: false, scale: 0.2818 },
+  },
+  myrin: {
+    idle: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[13,26,110,218,54,217],[165,26,115,218,56,217],[317,26,119,218,58,217],[469,26,121,218,59,217],[621,26,110,216,54,215],[773,26,116,217,57,216],[925,26,113,217,55,216],[1077,26,126,218,62,217]], fps: 4, loop: true, scale: 0.2857 },
+    idle2: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[317,26,119,218,58,217],[469,26,121,218,59,217],[621,26,110,216,54,215],[773,26,116,217,57,216]], fps: 4, loop: true, scale: 0.2857 },
+    walk: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[13,271,110,216,54,215],[161,271,114,216,56,215],[309,271,119,216,58,215],[457,271,120,215,59,214],[605,271,115,213,56,212],[753,271,110,213,54,212],[901,271,116,215,57,214]], fps: 7, loop: true, scale: 0.2857 },
+    run: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[13,271,110,216,54,215],[161,271,114,216,56,215],[309,271,119,216,58,215],[457,271,120,215,59,214],[605,271,115,213,56,212],[753,271,110,213,54,212],[901,271,116,215,57,214]], fps: 11, loop: true, scale: 0.2857 },
+    attack: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[797,514,159,207,78,206],[993,514,118,209,58,208],[1189,514,136,222,67,221],[1385,514,170,209,84,208],[1385,514,170,209,84,208]], fps: 9, loop: false, scale: 0.2857 },
+    ability: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[797,514,159,207,78,206],[993,514,118,209,58,208],[1189,514,136,222,67,221],[1385,514,170,209,84,208],[1385,514,170,209,84,208]], fps: 8, loop: false, scale: 0.2857 },
+    dodge: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[161,271,114,216,56,215],[309,271,119,216,58,215]], fps: 10, loop: false, scale: 0.2857 },
+    hit: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[165,26,115,218,56,217]], fps: 6, loop: false, scale: 0.2857 },
+    death: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[605,271,115,213,56,212],[753,271,110,213,54,212],[901,271,116,215,57,214]], fps: 6, loop: false, scale: 0.2857 },
+    interact: { src: '/assets/characters/heroes/myrin-sheet.png', frames: [[13,26,110,218,54,217],[165,26,115,218,56,217],[317,26,119,218,58,217]], fps: 4, loop: false, scale: 0.2857 },
+  },
+  milo: {
+    idle: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[13,26,86,215,42,214],[131,26,92,214,45,213],[367,26,86,214,42,213],[485,26,89,214,43,213],[603,26,89,215,43,214],[721,26,89,216,43,215],[839,26,90,215,44,214],[957,26,90,215,44,214]], fps: 5, loop: true, scale: 0.2884 },
+    idle2: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[367,26,86,214,42,213],[485,26,89,214,43,213],[603,26,89,215,43,214],[721,26,89,216,43,215]], fps: 5, loop: true, scale: 0.2884 },
+    walk: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[13,269,109,213,53,212],[157,269,116,213,57,212],[301,269,106,216,52,215],[445,269,118,214,58,213],[589,269,114,215,56,214],[733,269,110,217,54,216]], fps: 9, loop: true, scale: 0.2884 },
+    run: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[13,269,109,213,53,212],[157,269,116,213,57,212],[301,269,106,216,52,215],[445,269,118,214,58,213],[589,269,114,215,56,214],[733,269,110,217,54,216]], fps: 13, loop: true, scale: 0.2884 },
+    attack: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[417,516,134,215,66,214],[619,516,136,212,67,211],[821,516,176,214,87,213],[821,516,176,214,87,213],[821,516,176,214,87,213]], fps: 10, loop: false, scale: 0.2884 },
+    ability: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[619,516,136,212,67,211],[821,516,176,214,87,213],[821,516,176,214,87,213],[821,516,176,214,87,213]], fps: 9, loop: false, scale: 0.2884 },
+    dodge: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[301,269,106,216,52,215],[445,269,118,214,58,213]], fps: 12, loop: false, scale: 0.2884 },
+    hit: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[367,26,86,214,42,213]], fps: 6, loop: false, scale: 0.2884 },
+    death: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[13,516,109,214,53,213],[215,516,162,214,80,213]], fps: 6, loop: false, scale: 0.2884 },
+    interact: { src: '/assets/characters/heroes/milo-sheet.png', frames: [[13,26,86,215,42,214],[131,26,92,214,45,213],[485,26,89,214,43,213]], fps: 6, loop: false, scale: 0.2884 },
+  },
+  tessa: {
+    idle: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[13,26,100,222,49,221],[155,26,112,219,55,218],[297,26,101,221,49,220],[439,26,116,219,57,218]], fps: 4, loop: true, scale: 0.2805 },
+    idle2: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[581,26,112,222,55,221],[723,26,110,222,54,221],[865,26,94,222,46,221],[1007,26,97,221,47,220]], fps: 4, loop: true, scale: 0.2805 },
+    walk: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[13,275,105,207,51,206],[153,275,102,208,50,207],[293,275,109,205,53,204],[433,275,114,204,56,203],[573,275,95,208,46,207]], fps: 9, loop: true, scale: 0.2805 },
+    run: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[13,275,105,207,51,206],[153,275,102,208,50,207],[293,275,109,205,53,204],[433,275,114,204,56,203],[573,275,95,208,46,207]], fps: 13, loop: true, scale: 0.2805 },
+    attack: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[245,510,154,214,76,213],[477,510,127,215,62,214],[709,510,185,215,91,214],[941,510,114,215,56,214],[1173,510,206,215,102,214]], fps: 9, loop: false, scale: 0.2805 },
+    ability: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[709,510,185,215,91,214],[941,510,114,215,56,214],[1173,510,206,215,102,214],[1173,510,206,215,102,214]], fps: 8, loop: false, scale: 0.2805 },
+    dodge: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[293,275,109,205,53,204],[433,275,114,204,56,203]], fps: 12, loop: false, scale: 0.2805 },
+    hit: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[155,26,112,219,55,218]], fps: 6, loop: false, scale: 0.2805 },
+    death: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[713,275,107,208,52,207],[853,275,111,208,54,207]], fps: 6, loop: false, scale: 0.2805 },
+    interact: { src: '/assets/characters/heroes/tessa-sheet.png', frames: [[13,26,100,222,49,221],[155,26,112,219,55,218],[297,26,101,221,49,220]], fps: 5, loop: false, scale: 0.2805 },
+  },
+  caroline: {
+    idle: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[13,26,62,233,30,232],[160,26,85,232,41,231],[307,26,85,225,41,224],[454,26,92,232,45,231],[601,26,68,224,33,223],[748,26,95,232,46,231],[895,26,77,225,37,224],[1042,26,86,225,42,224],[1189,26,78,225,38,224]], fps: 4, loop: true, scale: 0.2672 },
+    idle2: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[307,26,85,225,41,224],[454,26,92,232,45,231],[601,26,68,224,33,223],[748,26,95,232,46,231]], fps: 4, loop: true, scale: 0.2672 },
+    walk: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[13,286,77,194,37,193],[134,286,79,196,38,195],[255,286,80,196,39,195],[376,286,85,196,41,195],[497,286,87,196,42,195],[618,286,95,196,46,195],[739,286,70,192,34,191]], fps: 8, loop: true, scale: 0.3179 },
+    run: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[13,286,77,194,37,193],[134,286,79,196,38,195],[255,286,80,196,39,195],[376,286,85,196,41,195],[497,286,87,196,42,195],[618,286,95,196,46,195],[739,286,70,192,34,191]], fps: 12, loop: true, scale: 0.3179 },
+    attack: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[132,509,93,234,45,233],[251,509,88,235,43,234],[370,509,78,230,38,229],[489,509,89,231,43,230],[608,509,93,263,45,262]], fps: 9, loop: false, scale: 0.2672 },
+    ability: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[370,509,78,230,38,229],[489,509,89,231,43,230],[608,509,93,263,45,262],[727,509,83,262,40,261],[727,509,83,262,40,261]], fps: 8, loop: false, scale: 0.2672 },
+    dodge: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[376,286,85,196,41,195],[497,286,87,196,42,195]], fps: 12, loop: false, scale: 0.2672 },
+    hit: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[160,26,85,232,41,231]], fps: 6, loop: false, scale: 0.2672 },
+    death: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[376,286,85,196,41,195],[497,286,87,196,42,195],[618,286,95,196,46,195]], fps: 6, loop: false, scale: 0.2672 },
+    interact: { src: '/assets/characters/heroes/caroline-sheet.png', frames: [[13,26,62,233,30,232],[160,26,85,232,41,231],[307,26,85,225,41,224]], fps: 4, loop: false, scale: 0.2672 },
+  },
+};
