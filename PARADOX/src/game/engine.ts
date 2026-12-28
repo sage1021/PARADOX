@@ -20,7 +20,6 @@ import {
 } from './narrative';
 import { WorldLinkTarget } from './characterVfx';
 import { ParadoxRenderer, RenderState } from './renderer';
-import { PixelPass } from './pixelPass';
 import { DUNGEON_CATALOG, getDungeonById, getDungeonBounds } from './dungeons';
 import { NPC_ROLE_LINES, REGION_CHAIN_NOTES, REGION_ROLE_LINES } from './population';
 import {
@@ -109,7 +108,6 @@ export class ParadoxEngine {
   private ctx: CanvasRenderingContext2D;
   private minimapCanvas: HTMLCanvasElement | null = null;
   private renderer = new ParadoxRenderer();
-  private pixelPass = new PixelPass();
   private onSnapshot: (snap: HudSnapshot) => void;
 
   private rafId = 0;
@@ -276,9 +274,9 @@ export class ParadoxEngine {
     return { x: Math.round(this.playerX), y: Math.round(this.playerY), inDungeon: !!this.interior.activeId };
   }
 
-  /** Read-only pixel-grid helper used by dev tooling. */
+  /** Read-only render-surface helper retained for dev tooling compatibility. */
   public getDebugPixelInfo(): { lowWidth: number; lowHeight: number; block: number; quality: GraphicsQuality } {
-    return { lowWidth: this.pixelPass.lowWidth, lowHeight: this.pixelPass.lowHeight, block: this.pixelPass.block, quality: this.quality };
+    return { lowWidth: this.width, lowHeight: this.height, block: 1, quality: this.quality };
   }
 
   private initPools(): void {
@@ -4139,7 +4137,6 @@ export class ParadoxEngine {
         : 0;
     const activeRt = this.chars[this.activeChar];
 
-    const frame = this.pixelPass.begin(this.width, this.height, this.quality);
     const renderState: RenderState = {
       phase: this.phase,
       quality: this.quality,
@@ -4195,11 +4192,9 @@ export class ParadoxEngine {
       dungeon: this.getActiveDungeon(),
     };
 
-    // 1. Rasterise the world into the low-res pixel buffer.
-    // 2. Snap to the continent palette and upscale with hard pixels.
-    // 3. Redraw prompts, floating numbers and labels at full resolution.
-    this.renderer.render(frame.ctx, this.width, this.height, renderState);
-    this.pixelPass.present(this.ctx);
+    // Render the illustrated scene directly at the display canvas resolution.
+    // The overlay remains a separate pass so labels and prompts are drawn once.
+    this.renderer.render(this.ctx, this.width, this.height, renderState);
     this.renderer.renderOverlay(this.ctx, this.width, this.height, renderState);
 
     if (this.minimapCanvas && this.phase === 'playing' && !this.interior.activeId) {
