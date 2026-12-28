@@ -201,7 +201,7 @@ export class EnvRenderer {
         g.fill();
       }
 
-      // ---- Hard-edged pixel ground detail (baked into the 1024px cache; survives the pixel pass) ----
+      // ---- Small ground accents (baked into the 1024px cache) ----
       {
         const rect = (x: number, y: number, w: number, h: number, color: string) => {
           g.fillStyle = color;
@@ -1418,7 +1418,7 @@ export class EnvRenderer {
 /**
  * Reference-style clumped leaf crown: one ink silhouette, then dark, mid, light
  * and bright blobs layered from bottom-right to top-left. Painted once into the
- * cached tree sprite; the pixel pass adds the final chunky outline.
+ * cached tree sprite; the layered painted tones define the final silhouette.
  */
 function drawLeafCrown(
   g: CanvasRenderingContext2D,
