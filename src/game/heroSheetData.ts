@@ -82,7 +82,7 @@ export const HERO_CLIPS: Record<string, Record<string, HeroClipData>> = {
     ability: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,512,106,215,52,214],[641,512,124,225,61,224],[798,512,117,216,57,215],[955,512,131,215,64,214],[955,512,131,215,64,214]], fps: 8, loop: false, scale: 0.2818 },
     dodge: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,274,107,209,52,208],[192,274,115,209,56,208]], fps: 12, loop: false, scale: 0.2818 },
     hit: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[139,26,100,219,49,218]], fps: 6, loop: false, scale: 0.2818 },
-    death: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,764,245,604,121,603],[284,764,224,600,111,599]], fps: 7, loop: false, scale: 0.1028 },
+    death: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,764,245,604,121,603],[461,764,224,600,111,599],[909,764,422,211,210,210]], fps: 7, loop: false, scale: 0.1028 },
     interact: { src: '/assets/characters/heroes/mera-sheet.png', frames: [[13,26,82,220,40,219],[139,26,100,219,49,218],[265,26,87,219,42,218]], fps: 5, loop: false, scale: 0.2818 },
   },
   myrin: {
