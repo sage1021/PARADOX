@@ -96,3 +96,49 @@ export class QuarterArt {
     ctx.drawImage(this.stones,-240,-240);
   }
 }
+// Static grain and weathering are baked once for the north footbridge.
+let timber: HTMLCanvasElement | undefined;
+export function timberCrossing(ctx: CanvasRenderingContext2D, x:number, y:number, w:number, h:number) {
+  if (!timber) {
+    timber = document.createElement('canvas');
+    timber.width = 194;
+    timber.height = 180;
+    const g = timber.getContext('2d')!;
+    const rand = brush(81);
+    g.translate(12,16);
+    g.fillStyle = '#412914';
+    g.fillRect(1,0,168,155);
+    for (let j=0;j<10;j++) {
+      const top = j*15.2, left = rand()*5;
+      const grain = g.createLinearGradient(0,top,0,top+15);
+      grain.addColorStop(0,'#efc489');
+      grain.addColorStop(.18, j%3 ? '#c18a52' : '#ac7344');
+      grain.addColorStop(1,'#86542e');
+      g.fillStyle = grain;
+      g.beginPath();
+      g.roundRect(left,top,170-left-rand()*4,14.5,2);
+      g.fill();
+      for (let i=0;i<17;i++) {
+        const u=rand()*132+8, v=top+rand()*11+2;
+        g.strokeStyle=i%2 ? '#562e2059' : '#ffe6ab57';
+        g.beginPath();
+        g.moveTo(u,v);
+        g.quadraticCurveTo(u+8,v+rand()*3-1.5,u+rand()*22+3,v);
+        g.stroke();
+      }
+      for(const u of [19,151]) dab(g,u,top+7,1.8,1.6,'#422e21');
+    }
+    for (const u of [7,163]) {
+      g.fillStyle='#492f20';
+      g.fillRect(u-6,-4,12,158);
+      g.fillStyle='#b37d46';
+      g.fillRect(u-4,-4,7,157);
+      for(const v of [0,76,149]) {
+        dab(g,u,v,10,8,'#412e22');
+        for(let r=9;r>0;r-=2) dab(g,u,v-5,r,r*.8,r%4===1?'#80502c':'#d7a66a');
+        for(let i=0;i<16;i++) dab(g,u+rand()*17-8,v+rand()*9+3,4,2,i%2?'#547034':'#939f46',rand()*3);
+      }
+    }
+  }
+  ctx.drawImage(timber,x-12,y-16,w+24,h+28);
+}

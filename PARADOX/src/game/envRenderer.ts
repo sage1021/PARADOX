@@ -1,4 +1,4 @@
-import { quarterProp } from './paintedQuarter';
+import { quarterProp, landmark } from './paintedQuarter';
 import { birchCrown } from './quarterArt';
 import { REGIONS, WORLD_SIZE } from './narrative';
 import { GraphicsQuality, PuzzleNode, RegionId, WorldProp } from './types';
@@ -698,7 +698,7 @@ export class EnvRenderer {
     const isLow = quality === 'low';
     const shDir = p.uncannyShadow ? -1 : 1; // Subtle "something is slightly wrong" shadow direction!
     const shX = (12 * shDir - shadowSlip * 18) * s;
-    if (quarterProp(ctx,p,shX)) return;
+    if (quarterProp(ctx,p,shX,time)) return;
 
     if (p.kind === 'tree_birch' || p.kind === 'kapok_tree' || p.kind === 'oasis_palm') {
       if (!isLow) {
@@ -1365,7 +1365,7 @@ export class EnvRenderer {
       ctx.restore();
     } else {
       ctx.fillStyle = node.kind === 'sluice_wheel' ? '#8c6d42' : '#9c9382';
-      ctx.fillRect(-10, -28, 20, 30);
+      if (node.kind === "sluice_wheel" || !landmark(ctx, 7, 42)) ctx.fillRect(-10, -28, 20, 30);
 
       // Visual state indicator (rotates clearly when interacted with!)
       ctx.save();

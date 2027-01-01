@@ -11,24 +11,30 @@ function load(file:string) {
 
 // Transparent edge blends back into the original world and its four roads.
 export function quarterSurface(ctx:CanvasRenderingContext2D,l:number,t:number,r:number,b:number) {
-  if (l>3320 || t>3320 || r<1480 || b<1480) return;
+  if (l>3552 || t>3552 || r<1248 || b<1248) return;
   terrain ??= load('terrain');
-  if (terrain.complete && terrain.naturalWidth) ctx.drawImage(terrain,1480,1480,1840,1840);
+  if (terrain.complete && terrain.naturalWidth) ctx.drawImage(terrain,1248,1248,2304,2304);
 }
 
-export function quarterProp(ctx:CanvasRenderingContext2D,p:WorldProp,shadow:number) {
-  if (p.region !== 'settlement') return false;
+export function quarterProp(ctx:CanvasRenderingContext2D,p:WorldProp,shadow:number,time:number) {
+  if (p.region !== 'settlement' && p.kind !== 'kapok_tree' && p.kind !== 'tree_birch') return false;
   let index:number, width:number;
+  let detail = true;
   switch (p.kind) {
-    case 'house_abandoned': index=p.x<2400?0:1; width=174; break;
-    case 'house_ruined': index=2; width=152; break;
-    case 'tree_birch': index=3+Math.abs(Math.floor(p.seed*193))%3; width=116; break;
-    case 'lamp_iron': index=7; width=70; break;
-    case 'lowpoly_rock': index=8; width=86; break;
+    case "arch_unfinished": index=0; width=115; break;
+    case "table_abandoned": index=1; width=67; break;
+    case "easel_clue": index=2; width=64; break;
+    case "out_of_place_clock": index=3; width=101; break;
+    case "house_ruined": index=6; width=165; break;
+    case 'house_abandoned': detail=false; index=p.x<2400?0:1; width=174; break;
+    case 'kapok_tree': detail=false; index=5; width=139; break;
+    case 'tree_birch': detail=false; index=3+Math.abs(Math.floor(p.seed*193))%3; width=116; break;
+    case 'lamp_iron': detail=false; index=7; width=70; break;
+    case 'lowpoly_rock': index=8; width=64; break;
     default: return false;
   }
-  props ??= load('props');
-  if (!props.complete || !props.naturalWidth) return false;
+  const sheet = detail ? getDetails() : (props ??= load("props"));
+  if (!sheet || !sheet.complete || !sheet.naturalWidth) return false;
   const size=width*p.scale;
   ctx.save();
   ctx.translate(p.x,p.y);
@@ -36,29 +42,14 @@ export function quarterProp(ctx:CanvasRenderingContext2D,p:WorldProp,shadow:numb
   ctx.beginPath();
   ctx.ellipse(shadow,3,size*.38,size*.105,-.12,0,Math.PI*2);
   ctx.fill();
-  const ruined = p.kind === 'house_ruined';
-  if (ruined) {
-    if (p.x > 2400) ctx.scale(-1,1);
-    ctx.save();
-    ctx.scale(size,size);
-    ctx.beginPath();
-    ctx.moveTo(-.5,-.36);
-    ctx.lineTo(-.22,-.61);
-    ctx.lineTo(-.17,-.42);
-    ctx.lineTo(-.11,-.45);
-    ctx.lineTo(-.06,-.32);
-    ctx.lineTo(.18,-.28);
-    ctx.lineTo(.22,-.37);
-    ctx.lineTo(.5,-.31);
-    ctx.lineTo(.5,.12);
-    ctx.lineTo(-.5,.12);
-    ctx.clip();
-    ctx.scale(1/size,1/size);
-  }
-  ctx.drawImage(props,index%3*320,Math.floor(index/3)*320,320,320,-size/2,-size*.89,size,size);
-  if (ruined) {
-    ctx.restore();
-    ctx.drawImage(props,640,640,320,320,size*.1,-size*.29,size*.43,size*.43);
+  if (p.kind === "house_ruined" && p.x > 2400) ctx.scale(-1,1);
+  ctx.drawImage(sheet,index%3*320,Math.floor(index/3)*320,320,320,-size/2,-size*.89,size,size);
+  if (p.kind === "out_of_place_clock") {
+    ctx.translate(0,-size*.64);
+    ctx.rotate(-time*.9);
+    ctx.strokeStyle="#332412";
+    ctx.lineWidth=1.7;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-size*.11); ctx.stroke();
   }
   ctx.restore();
   return true;
@@ -93,3 +84,25 @@ export function drawResident(ctx: CanvasRenderingContext2D, n: NPCEntity, time: 
   ctx.restore();
   return true;
 }
+
+let details: HTMLImageElement | undefined;
+function getDetails() {
+  details ??= load('landmarks');
+  return details.complete && details.naturalWidth ? details : undefined;
+}
+
+// Called in local coordinates so the existing gameplay overlays stay anchored.
+export function landmark(ctx: CanvasRenderingContext2D, cell: number, size: number, split = 0) {
+  const sheet = getDetails();
+  if (!sheet) return false;
+  const x = cell % 3 * 320, y = Math.floor(cell / 3) * 320;
+  if (split) {
+    for (const side of [-1,1]) {
+      ctx.drawImage(sheet,x+(side+1)*80,y,160,320,side*split+(side-1)*size/4,-size*.89,size/2,size);
+    }
+  } else {
+    ctx.drawImage(sheet,x,y,320,320,-size/2,-size*.89,size,size);
+  }
+  return true;
+}
+

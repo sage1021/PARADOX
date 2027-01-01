@@ -1,5 +1,5 @@
-import { quarterSurface } from './paintedQuarter';
-import { QuarterArt } from './quarterArt';
+import { quarterSurface, landmark } from './paintedQuarter';
+import { QuarterArt, timberCrossing } from './quarterArt';
 import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
 import { drawCatalogueCharacter } from './characterCatalogueRenderer';
 import { labelState } from './labelState';
@@ -1011,6 +1011,10 @@ export class ParadoxRenderer {
         b.lingerTimer > 0;
 
       if (solid) {
+        if (b.kind === 'wood' && b.orientation === 'vertical') {
+          timberCrossing(ctx,b.x,b.y,b.w,b.h);
+          continue;
+        }
         // Ink-outlined bridge deck: planks or stone slabs, a shaded far edge
         // and four capped corner posts, so each crossing reads as built structure.
         const ink = '#12141a';
@@ -1146,34 +1150,36 @@ export class ParadoxRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Base plinth
-    ctx.fillStyle = '#5c5850';
-    ctx.beginPath();
-    ctx.moveTo(-36, 12);
-    ctx.lineTo(-28, -10);
-    ctx.lineTo(28, -10);
-    ctx.lineTo(36, 12);
-    ctx.closePath();
-    ctx.fill();
+    if (!isLow) this.env.drawGlow(ctx, 0, -42, 52, "#e8dfc8", 0.25 + stabilized * 0.08);
+    if (!landmark(ctx, 5, 93, 1.8 + Math.sin(time * 1.8))) {
+      // Base plinth
+      ctx.fillStyle = '#5c5850';
+      ctx.beginPath();
+      ctx.moveTo(-36, 12);
+      ctx.lineTo(-28, -10);
+      ctx.lineTo(28, -10);
+      ctx.lineTo(36, 12);
+      ctx.closePath();
+      ctx.fill();
 
-    // Split low-poly stone monolith with subtle reality seam between halves
-    const gap = 3.5 + Math.sin(time * 1.8) * 1.6;
-    if (!isLow) this.env.drawGlow(ctx, 0, -42, 52, '#e8dfc8', 0.25 + stabilized * 0.08);
-    ctx.fillStyle = '#c4bcb0';
-    ctx.beginPath();
-    ctx.moveTo(-20, -10);
-    ctx.lineTo(-gap, -78);
-    ctx.lineTo(-gap, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#474c54';
-    ctx.beginPath();
-    ctx.moveTo(20, -10);
-    ctx.lineTo(gap, -74);
-    ctx.lineTo(gap, -10);
-    ctx.closePath();
-    ctx.fill();
+      // Split low-poly stone monolith with subtle reality seam between halves
+      const gap = 3.5 + Math.sin(time * 1.8) * 1.6;
+      ctx.fillStyle = '#c4bcb0';
+      ctx.beginPath();
+      ctx.moveTo(-20, -10);
+      ctx.lineTo(-gap, -78);
+      ctx.lineTo(-gap, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#474c54';
+      ctx.beginPath();
+      ctx.moveTo(20, -10);
+      ctx.lineTo(gap, -74);
+      ctx.lineTo(gap, -10);
+      ctx.closePath();
+      ctx.fill();
 
+    }
     // Three subtle alignment nodes on plinth
     const cols = ['#e0b263', '#6ad9a8', '#d8d6cf'];
     for (let i = 0; i < 3; i++) {
@@ -1227,6 +1233,7 @@ export class ParadoxRenderer {
     ctx.save();
     ctx.translate(ws.x, ws.y);
     if (ws.discovered && !isLow) this.env.drawGlow(ctx, 0, -24, 40, '#9bd9d6', 0.35);
+    if (ws.discovered && landmark(ctx, 4, 62)) { ctx.restore(); return; }
     ctx.fillStyle = ws.discovered ? '#cfd4d6' : '#6e706d';
     ctx.beginPath();
     ctx.moveTo(0, -48);
