@@ -1778,7 +1778,7 @@ export class ParadoxRenderer {
     for (const trap of dungeon.traps) this.dungeonRenderer.drawFloorTrap(ctx, trap, state.time, q);
     for (const door of dungeon.doors) {
       const puzzleSolved = !!door.requiredPuzzle && !!state.flags[`puzzleSolved_${door.requiredPuzzle}`];
-      this.dungeonRenderer.drawDoor(ctx, door, puzzleSolved, true);
+      this.dungeonRenderer.drawDoor(ctx, door, puzzleSolved && dungeon.id !== 'dungeon_sanctum', true);
     }
     for (const node of dungeon.puzzles) {
       const solved = !!state.flags[`puzzleSolved_${node.puzzleId}`];
@@ -1787,7 +1787,7 @@ export class ParadoxRenderer {
 
     // Collectible glints
     for (const col of dungeon.collectibles) {
-      if (col.collected) continue;
+      if (col.collected || (col.id === 'col_sanctum_elite_drop' && !state.flags.sanctumGuardianFallen)) continue;
       const col2 = col.kind === 'record' ? '#e8d49c' : col.kind === 'equipment' ? '#6ad9cf' : '#a8f0c8';
       ctx.save();
       ctx.globalAlpha = 0.7 + Math.sin(state.time * 3 + col.x * 0.1) * 0.2;
@@ -1804,7 +1804,7 @@ export class ParadoxRenderer {
 
     const b = getDungeonBounds(dungeon);
     for (const en of state.world.enemies) {
-      if (en.dead) continue;
+      if (en.dead || !en.id.startsWith('dng_' + dungeon.id + '_')) continue;
       if (en.x < b.minX - 40 || en.x > b.maxX + 40 || en.y < b.minY - 40 || en.y > b.maxY + 40) continue;
       drawEnemy(ctx, en, state.time, q, false);
     }
@@ -1866,7 +1866,7 @@ export class ParadoxRenderer {
     // flat palette shades.
     ctx.save();
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgb(108, 122, 176)';
+    ctx.fillStyle = dungeon.id === 'dungeon_sanctum' ? '#dbd3c5' : 'rgb(108, 122, 176)';
     ctx.fillRect(camX - hw - 8, camY - hh - 8, w + 16, h + 16);
     ctx.restore();
 
@@ -1891,7 +1891,7 @@ export class ParadoxRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     for (const col of dungeon.collectibles) {
-      if (col.collected) continue;
+      if (col.collected || (col.id === 'col_sanctum_elite_drop' && !state.flags.sanctumGuardianFallen)) continue;
       if (col.x < vl - 40 || col.x > vr + 40 || col.y < vt - 40 || col.y > vb + 40) continue;
       const cg = ctx.createRadialGradient(col.x, col.y - 2, 2, col.x, col.y - 2, 42);
       cg.addColorStop(0, 'rgba(130, 200, 255, 0.75)');

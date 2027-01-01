@@ -20,7 +20,7 @@ import {
 } from './narrative';
 import { WorldLinkTarget } from './characterVfx';
 import { ParadoxRenderer, RenderState } from './renderer';
-import { DUNGEON_CATALOG, getDungeonBounds } from './dungeons';
+import { DUNGEON_CATALOG, sanctumPosition, getDungeonBounds } from './dungeons';
 import { NPC_ROLE_LINES, REGION_CHAIN_NOTES, REGION_ROLE_LINES } from './population';
 import {
   computeCharacterStats,
@@ -1297,7 +1297,8 @@ export class ParadoxEngine {
       } else if (door.requiredPuzzle) {
         this.addToast('Sealed by Mechanism', 'Align its puzzle to open', '#d8c9a6');
       } else if (door.requiredFlag) {
-        this.addToast('Hidden Door', 'Observe the wall at the correct angle', '#6e6a62');
+        this.addToast('Hidden Door', door.id === 'door_secret_hidden' ? 'Read the map in the eastern archive.' :
+          door.id === 'door_secret_vault' ? 'Read the prayer in the inner sanctum.' : 'Observe the wall at the correct angle', '#6e6a62');
       }
       return;
     }
@@ -1712,7 +1713,7 @@ export class ParadoxEngine {
       if (!this.mouseDown) this.playerFacing = Math.atan2(iy, ix);
     }
 
-    const wetZone = waterAt(this.playerX, this.playerY, this.world.water);
+    const wetZone = this.interior.activeId ? null : waterAt(this.playerX, this.playerY, this.world.water);
     const wading = !!wetZone && wetZone.kind !== 'chasm';
 
     if (this.dashTimer > 0) {
@@ -1778,11 +1779,15 @@ export class ParadoxEngine {
       }
     }
 
-    this.playerX += this.playerVx * dt;
-    this.playerY += this.playerVy * dt;
-    const res = this.resolveCollisions(this.playerX, this.playerY, this.playerRadius, true);
-    this.playerX = res.x;
-    this.playerY = res.y;
+    // Keep a low-frame-rate dash from crossing a closed gate in one step.
+    const steps = this.interior.activeId === 'dungeon_sanctum'
+      ? Math.max(1,Math.ceil(Math.hypot(this.playerVx,this.playerVy)*dt/10)) : 1;
+    for (let i=0;i<steps;i++) {
+      const res = this.resolveCollisions(this.playerX + this.playerVx*dt/steps,
+        this.playerY + this.playerVy*dt/steps, this.playerRadius, true);
+      this.playerX = res.x;
+      this.playerY = res.y;
+    }
 
     if (this.quality !== 'low') {
       this.scarfTrail.push({ x: this.playerX, y: this.playerY });
@@ -1795,6 +1800,7 @@ export class ParadoxEngine {
   private resolveCollisions(x: number, y: number, radius: number, isPlayer: boolean): { x: number; y: number } {
     // Inside a dungeon the overworld props are irrelevant: clamp to the interior footprint.
     const dg = this.getActiveDungeon();
+    if (dg?.id === 'dungeon_sanctum') return sanctumPosition(dg, x, y, radius);
     if (dg) {
       const b = getDungeonBounds(dg);
       const pad = 18 + radius;
@@ -2221,6 +2227,8 @@ export class ParadoxEngine {
 
   private damageEnemy(en: EnemyEntity, raw: number, char: PlayableCharacterId, heavy: boolean, sx: number, sy: number): void {
     if (en.dead || en.state === 'dying') return;
+    if (this.interior.activeId === 'dungeon_sanctum' &&
+        (!en.id.startsWith('dng_dungeon_sanctum_') || !this.hasLineOfSight(this.playerX,this.playerY,en.x,en.y))) return;
     const marked = en.sightMarkedTimer > 0;
     let dmg = Math.round(raw * (marked ? 1.28 : 1.0));
     // Interior counter pressure: a perfect block keeps the dungeon's delayed danger in check.
@@ -2310,6 +2318,7 @@ export class ParadoxEngine {
     }
 
     if (en.hp <= 0) {
+      if (en.id === 'dng_dungeon_sanctum_sanctum_optional_elite') this.flags.sanctumGuardianFallen = true;
       en.hp = 0;
       en.state = 'dying';
       en.deathProgress = 0;
@@ -3077,7 +3086,7 @@ export class ParadoxEngine {
           best = {
             id: door.id,
             kind: 'dungeon_door',
-            label: door.kind === 'secret' ? 'Inspect Concealed Seam' : open ? 'Open Door' : 'Locked Door',
+            label: open ? 'Open Door' : door.kind === 'secret' ? 'Inspect Concealed Seam' : 'Locked Door',
             x: cx,
             y: cy,
             key: 'F',
@@ -3093,7 +3102,7 @@ export class ParadoxEngine {
         }
       }
       for (const col of dungeon.collectibles) {
-        if (col.collected) continue;
+        if (col.collected || (col.id === 'col_sanctum_elite_drop' && !this.flags.sanctumGuardianFallen)) continue;
         const d = Math.hypot(col.x - this.playerX, col.y - this.playerY);
         if (d < bestD) {
           bestD = d;
@@ -3507,12 +3516,17 @@ export class ParadoxEngine {
   public collectDungeonItem(dungeon: DungeonDef, collectibleId: string): void {
     const col = dungeon.collectibles.find((c) => c.id === collectibleId);
     if (!col || col.collected) return;
+    if (col.id === 'col_sanctum_elite_drop' && !this.flags.sanctumGuardianFallen) return;
+    if (col.id === 'col_sanctum_half_map') this.flags.flag_sanctum_secret_seen = true;
+    if (col.id === 'col_sanctum_prayer') this.flags.flag_sanctum_vault_seen = true;
     col.collected = true;
     this.flags[`dungeonCol_${dungeon.id}_${col.id}`] = true;
     if (col.kind === 'record') {
       this.discoveredLore.add(col.refId);
       this.insight += 3;
-      this.addToast('Record Inside', `${col.refId} • [Proposal]`, '#e8d49c');
+      if (col.id === 'col_sanctum_half_map') this.addToast('Half Map', 'A seam south of the vestibule leads to the ledger cellar. Both dials read III.', '#e8d49c');
+      else if (col.id === 'col_sanctum_prayer') this.addToast('Prayer', 'Follow the water south from the refectory to the Echo Vault.', '#e8d49c');
+      else this.addToast('Record Inside', col.refId, '#e8d49c');
     } else if (col.kind === 'token') {
       this.addSharedItem(col.refId, 1);
       this.addToast(`Recovered: ${col.refId.replace('item_', '').replace(/_/g, ' ')}`, `+${col.rewardShards} Shards`, '#e8d49c');
@@ -3555,7 +3569,7 @@ export class ParadoxEngine {
     const eliteKey = key + '_elite';
     if (gate && this.flags['puzzleSolved_' + gate] && !this.flags[eliteKey]) {
       for (const r of d.rooms) {
-        if (!r.hasOptionalElite) continue;
+        if (!r.hasOptionalElite || (d.id === 'dungeon_sanctum' && this.flags.sanctumGuardianFallen)) continue;
         this.world.enemies.push(createEnemy(`dng_${d.id}_${r.id}_elite`, 'elite_desert', 'settlement', r.x + r.w / 2, r.y + r.h / 2));
       }
       this.flags[eliteKey] = true;
@@ -3959,6 +3973,9 @@ export class ParadoxEngine {
       }
       const stabilized = strSet(d.stabilizedSites);
       for (const s of this.world.sites) if (stabilized.has(s.id)) s.stabilized = true;
+      // Restore discoveries from saves made before the canal gates existed.
+      if (this.flags.dungeonCol_dungeon_sanctum_col_sanctum_half_map) this.flags.flag_sanctum_secret_seen = true;
+      if (this.flags.dungeonCol_dungeon_sanctum_col_sanctum_prayer) this.flags.flag_sanctum_vault_seen = true;
       // Restore interior/dungeon flags
       this.interior.activeId = null; // Always resume in overworld
       // Rehydrate dungeon collections from flag-backed storage (no schema break)
@@ -4096,7 +4113,16 @@ export class ParadoxEngine {
 
   /** Cheap sampled line-of-sight: blocked by closed seals, the central marker, and solid props (spatial grid). */
   private hasLineOfSight(x1: number, y1: number, x2: number, y2: number): boolean {
-    // Dungeon interiors are open rooms: overworld prop occlusion does not apply.
+    if (this.interior.activeId === 'dungeon_sanctum') {
+      const dungeon = this.getActiveDungeon()!;
+      const count = Math.ceil(Math.hypot(x2-x1,y2-y1)/8);
+      for (let i=1;i<count;i++) {
+        const x=x1+(x2-x1)*i/count, y=y1+(y2-y1)*i/count;
+        const p=sanctumPosition(dungeon,x,y,0);
+        if (p.x !== x || p.y !== y) return false;
+      }
+      return true;
+    }
     if (this.interior.activeId) return Math.hypot(x2 - x1, y2 - y1) < 1400;
     const steps = 6;
     for (let i = 1; i < steps; i++) {
