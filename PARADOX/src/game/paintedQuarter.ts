@@ -21,16 +21,24 @@ export function quarterProp(ctx:CanvasRenderingContext2D,p:WorldProp,shadow:numb
   let index:number, width:number;
   let detail = true;
   switch (p.kind) {
+    case "buried_pillar": index=7; width=70; break;
     case "arch_unfinished": index=0; width=115; break;
     case "table_abandoned": index=1; width=67; break;
     case "easel_clue": index=2; width=64; break;
     case "out_of_place_clock": index=3; width=101; break;
-    case "house_ruined": index=6; width=165; break;
-    case 'house_abandoned': detail=false; index=p.x<2400?0:1; width=174; break;
+    case "house_ruined": index=6; width=180; break;
+    case 'house_abandoned': detail=false; index=p.x<2400?0:1; width=210; break;
     case 'kapok_tree': detail=false; index=5; width=139; break;
     case 'tree_birch': detail=false; index=3+Math.abs(Math.floor(p.seed*193))%3; width=116; break;
     case 'lamp_iron': detail=false; index=7; width=70; break;
-    case 'lowpoly_rock': index=8; width=64; break;
+    case "lowpoly_rock":
+      // Market pitches beside the west and east lanes use existing solid anchors.
+      if ((p.x === 2055 && p.y === 2485) || (p.x === 2740 && p.y === 2265)) {
+        detail=false; index=6; width=100;
+      } else {
+        index=8; width=64;
+      }
+      break;
     default: return false;
   }
   const sheet = detail ? getDetails() : (props ??= load("props"));

@@ -1095,7 +1095,7 @@ export class ParadoxRenderer {
     ctx.fill();
 
     if (!isLow) this.env.drawGlow(ctx, 0, -42, 52, "#e8dfc8", 0.25 + stabilized * 0.08);
-    if (!landmark(ctx, 5, 93, 1.8 + Math.sin(time * 1.8))) {
+    if (!landmark(ctx, 5, 120, 0.7 + 0.5 * Math.sin(time * 1.8))) {
       // Base plinth
       ctx.fillStyle = '#5c5850';
       ctx.beginPath();
@@ -1128,7 +1128,9 @@ export class ParadoxRenderer {
     const cols = ['#e0b263', '#6ad9a8', '#d8d6cf'];
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < stabilized ? cols[i] : '#292826';
-      ctx.fillRect(-19 + i * 16, -2, 6, 6);
+      ctx.beginPath();
+      ctx.arc(-14 + i * 14, -5, 2.6, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
