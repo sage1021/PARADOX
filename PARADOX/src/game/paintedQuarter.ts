@@ -1,4 +1,4 @@
-import type { WorldProp } from './types';
+import type { NPCEntity, WorldProp } from './types';
 
 let terrain: HTMLImageElement | undefined;
 let props: HTMLImageElement | undefined;
@@ -11,9 +11,9 @@ function load(file:string) {
 
 // Transparent edge blends back into the original world and its four roads.
 export function quarterSurface(ctx:CanvasRenderingContext2D,l:number,t:number,r:number,b:number) {
-  if (l>2890 || t>2890 || r<1910 || b<1910) return;
+  if (l>3320 || t>3320 || r<1480 || b<1480) return;
   terrain ??= load('terrain');
-  if (terrain.complete && terrain.naturalWidth) ctx.drawImage(terrain,1910,1910,980,980);
+  if (terrain.complete && terrain.naturalWidth) ctx.drawImage(terrain,1480,1480,1840,1840);
 }
 
 export function quarterProp(ctx:CanvasRenderingContext2D,p:WorldProp,shadow:number) {
@@ -60,6 +60,36 @@ export function quarterProp(ctx:CanvasRenderingContext2D,p:WorldProp,shadow:numb
     ctx.restore();
     ctx.drawImage(props,640,640,320,320,size*.1,-size*.29,size*.43,size*.43);
   }
+  ctx.restore();
+  return true;
+}
+
+const residents: Record<string, number> = {
+  npc_pop_nessa: 0, npc_pop_oru: 1, npc_pop_sada: 2, npc_sable: 3,
+  npc_pop_jun: 4, npc_pop_yara: 5, npc_pop_tam: 6, npc_pop_garrick: 7,
+  npc_pop_vale: 8, npc_orin: 9, npc_maren: 10, npc_pop_pell: 11,
+};
+let people: HTMLImageElement | undefined;
+
+export function drawResident(ctx: CanvasRenderingContext2D, n: NPCEntity, time: number) {
+  const cell = residents[n.id];
+  if (cell === undefined) return false;
+  people ??= load('residents');
+  if (!people.complete || !people.naturalWidth) return false;
+  const size = cell === 4 ? 48 : 68;
+  const phase = time * (n.moving ? 12 : 2) + (n.animPhase ?? cell);
+  const rise = n.moving ? Math.abs(Math.sin(phase)) * 2 : 0;
+  ctx.save();
+  ctx.translate(n.x, n.y);
+  ctx.fillStyle = 'rgba(42,28,17,.3)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * .18, size * .06, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(0, -rise);
+  ctx.scale(Math.cos(n.facing) < 0 ? -1 : 1, 1 + .007 * Math.sin(phase));
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(people, cell % 4 * 192, Math.floor(cell / 4) * 192, 192, 192,
+    -size / 2, -size * 184 / 192, size, size);
   ctx.restore();
   return true;
 }

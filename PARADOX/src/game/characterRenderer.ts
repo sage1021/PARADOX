@@ -1,3 +1,4 @@
+import { drawResident } from './paintedQuarter';
 import { paintActor } from './illustrated';
 import {
   CHARACTER_RIGS,
@@ -435,6 +436,10 @@ export function drawNpc(
   shadowSlip: number,
   showTags = true
 ): void {
+  if (drawResident(ctx, n, time)) {
+    if (!labelState.suppressInWorld) drawNpcLabel(ctx, n, time, showTags);
+    return;
+  }
   if (n.population) {
     drawPopulationNpc(ctx, n, time, quality, showTags);
     return;
