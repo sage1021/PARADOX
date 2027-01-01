@@ -1,3 +1,6 @@
+import { material, paintWater } from './landscape';
+import { quarterSurface, landmark } from './paintedQuarter';
+import { QuarterArt, timberCrossing } from './quarterArt';
 import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
 import { drawCatalogueCharacter } from './characterCatalogueRenderer';
 import { labelState } from './labelState';
@@ -122,6 +125,7 @@ interface DrawEntry {
 const REGION_LIST: RegionId[] = ['settlement', 'desert', 'rainforest', 'fractured', 'coast'];
 
 export class ParadoxRenderer {
+  private quarter = new QuarterArt();
   private env = new EnvRenderer();
   private dungeonRenderer = new DungeonRenderer();
   private drawPool: DrawEntry[] = [];
@@ -200,10 +204,12 @@ export class ParadoxRenderer {
     }
 
     // 2. Roads & settlement plaza flagstones
+    this.quarter.ground(ctx, vl, vt, vr, vb);
     this.drawRoads(ctx, state.world, isLow, vl, vr, vt, vb);
     this.drawSettlementPlaza(ctx, state.time, vl, vr, vt, vb);
+    quarterSurface(ctx, vl, vt, vr, vb);
 
-    // 3. Water, oasis, waterfall pools, wetlands & chasms (zero ctx.clip)
+    // 3. Water, wetlands and chasms
     this.drawWater(ctx, state.world, state.time, q, vl, vr, vt, vb);
     this.drawWadeRings(ctx, state, isLow);
 
@@ -802,11 +808,11 @@ export class ParadoxRenderer {
     vb: number
   ): void {
     const pal = {
-      cobble: { edge: '#4a4c46', fill: '#8a8577' },
-      sand_trail: { edge: '#7c5f3c', fill: '#c9ab78' },
-      forest_path: { edge: '#1f3427', fill: '#5a4c38' },
-      broken_slate: { edge: '#2f2938', fill: '#76687f' },
-      coastal_stone: { edge: '#2f4549', fill: '#8a9c9c' },
+      cobble: { cell: 11, edge: '#4a4c46', fill: '#8a8577' },
+      sand_trail: { cell: 8, edge: '#7c5f3c', fill: '#c9ab78' },
+      forest_path: { cell: 9, edge: '#1f3427', fill: '#5a4c38' },
+      broken_slate: { cell: 10, edge: '#2f2938', fill: '#76687f' },
+      coastal_stone: { cell: 11, edge: '#2f4549', fill: '#8a9c9c' },
     };
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -828,7 +834,7 @@ export class ParadoxRenderer {
       ctx.lineWidth = r.width + 14;
       ctx.stroke();
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = p.fill;
+      ctx.strokeStyle = material(ctx, p.cell) ?? p.fill;
       ctx.lineWidth = r.width;
       if (!isLow && r.style === 'broken_slate') ctx.setLineDash([44, 10]);
       ctx.stroke();
@@ -839,45 +845,9 @@ export class ParadoxRenderer {
 
   private drawSettlementPlaza(ctx: CanvasRenderingContext2D, _time: number, vl: number, vr: number, vt: number, vb: number): void {
     if (2400 + 280 < vl || 2400 - 280 > vr || 2400 + 280 < vt || 2400 - 280 > vb) return;
-    // Octagonal stylized low-poly plaza flagstones
     ctx.save();
     ctx.translate(2400, 2400);
-    ctx.fillStyle = '#9e9788';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const x = Math.cos(a) * 238;
-      const y = Math.sin(a) * 238;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#6d675c';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Inner worn flagstone rings and radial wear spokes (batched, settlement-only detail)
-    ctx.strokeStyle = 'rgba(92, 86, 72, 0.55)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (const rad of [92, 158, 205]) {
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        const x = Math.cos(a) * rad;
-        const y = Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      ctx.moveTo(Math.cos(a) * 58, Math.sin(a) * 58);
-      ctx.lineTo(Math.cos(a) * 232, Math.sin(a) * 232);
-    }
-    ctx.stroke();
-
+    this.quarter.plaza(ctx);
     if (!this.deferOverlay) this.drawSettlementPlazaLabels(ctx);
     ctx.restore();
   }
@@ -948,66 +918,9 @@ export class ParadoxRenderer {
       const w = world.water[i];
       if (w.x + w.w < vl || w.x > vr || w.y + w.h < vt || w.y > vb) continue;
 
-      // Bank edge
-      ctx.fillStyle =
-        w.kind === 'chasm'
-          ? '#2c242e'
-          : w.kind === 'oasis'
-          ? '#8fa368'
-          : w.kind === 'wetland'
-          ? '#52695c'
-          : '#a89f88';
-      ctx.fillRect(w.x - 8, w.y - 8, w.w + 16, w.h + 16);
-
-      // Outer & inner flat low-poly depth bands
-      ctx.fillStyle =
-        w.kind === 'chasm'
-          ? '#14111a'
-          : w.kind === 'sea'
-          ? '#1e4e63'
-          : w.kind === 'wetland'
-          ? '#2e5d5e'
-          : '#266d7a';
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-
-      ctx.fillStyle =
-        w.kind === 'chasm'
-          ? '#1d1826'
-          : w.kind === 'sea'
-          ? '#27627a'
-          : w.kind === 'wetland'
-          ? '#3a7070'
-          : '#348896';
-      ctx.fillRect(w.x + 12, w.y + 12, Math.max(4, w.w - 24), Math.max(4, w.h - 24));
-
-      if (w.kind !== 'chasm') {
-        // Dark wet shoreline band just inside the bank
-        ctx.strokeStyle = 'rgba(10, 30, 36, 0.20)';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(w.x + 3, w.y + 3, w.w - 6, w.h - 6);
-
-        // Gently breathing foam edge (offset by time; skipped on Low)
-        if (quality !== 'low') {
-          const foamInset = 8 + Math.sin(time * 1.5 + w.x * 0.01) * 1.6;
-          ctx.strokeStyle = 'rgba(238, 252, 252, 0.30)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(w.x + foamInset, w.y + foamInset, w.w - foamInset * 2, w.h - foamInset * 2);
-
-          // Sea-specific breaking foam ticks along the northern shoreline
-          if (w.kind === 'sea') {
-            ctx.strokeStyle = 'rgba(245, 253, 253, 0.5)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            const xs = Math.max(w.x + 30, Math.floor(vl / 95) * 95);
-            const xe = Math.min(w.x + w.w - 30, vr);
-            for (let x = xs; x < xe; x += 95) {
-              const yy = w.y + 18 + Math.sin(time * 1.8 + x * 0.03) * 3;
-              ctx.moveTo(x, yy);
-              ctx.lineTo(x + 26, yy + 1.5);
-            }
-            ctx.stroke();
-          }
-        }
+      if (!paintWater(ctx, w, time, quality === 'low')) {
+        ctx.fillStyle = w.kind === 'chasm' ? '#211b29' : '#327b85';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
       }
 
       if (w.kind !== 'chasm') {
@@ -1042,6 +955,10 @@ export class ParadoxRenderer {
         b.lingerTimer > 0;
 
       if (solid) {
+        if (b.kind === 'wood' && b.orientation === 'vertical') {
+          timberCrossing(ctx,b.x,b.y,b.w,b.h);
+          continue;
+        }
         // Ink-outlined bridge deck: planks or stone slabs, a shaded far edge
         // and four capped corner posts, so each crossing reads as built structure.
         const ink = '#12141a';
@@ -1177,39 +1094,43 @@ export class ParadoxRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Base plinth
-    ctx.fillStyle = '#5c5850';
-    ctx.beginPath();
-    ctx.moveTo(-36, 12);
-    ctx.lineTo(-28, -10);
-    ctx.lineTo(28, -10);
-    ctx.lineTo(36, 12);
-    ctx.closePath();
-    ctx.fill();
+    if (!isLow) this.env.drawGlow(ctx, 0, -42, 52, "#e8dfc8", 0.25 + stabilized * 0.08);
+    if (!landmark(ctx, 5, 120, 0.7 + 0.5 * Math.sin(time * 1.8))) {
+      // Base plinth
+      ctx.fillStyle = '#5c5850';
+      ctx.beginPath();
+      ctx.moveTo(-36, 12);
+      ctx.lineTo(-28, -10);
+      ctx.lineTo(28, -10);
+      ctx.lineTo(36, 12);
+      ctx.closePath();
+      ctx.fill();
 
-    // Split low-poly stone monolith with subtle reality seam between halves
-    const gap = 3.5 + Math.sin(time * 1.8) * 1.6;
-    if (!isLow) this.env.drawGlow(ctx, 0, -42, 52, '#e8dfc8', 0.25 + stabilized * 0.08);
-    ctx.fillStyle = '#c4bcb0';
-    ctx.beginPath();
-    ctx.moveTo(-20, -10);
-    ctx.lineTo(-gap, -78);
-    ctx.lineTo(-gap, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#474c54';
-    ctx.beginPath();
-    ctx.moveTo(20, -10);
-    ctx.lineTo(gap, -74);
-    ctx.lineTo(gap, -10);
-    ctx.closePath();
-    ctx.fill();
+      // Split low-poly stone monolith with subtle reality seam between halves
+      const gap = 3.5 + Math.sin(time * 1.8) * 1.6;
+      ctx.fillStyle = '#c4bcb0';
+      ctx.beginPath();
+      ctx.moveTo(-20, -10);
+      ctx.lineTo(-gap, -78);
+      ctx.lineTo(-gap, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#474c54';
+      ctx.beginPath();
+      ctx.moveTo(20, -10);
+      ctx.lineTo(gap, -74);
+      ctx.lineTo(gap, -10);
+      ctx.closePath();
+      ctx.fill();
 
+    }
     // Three subtle alignment nodes on plinth
     const cols = ['#e0b263', '#6ad9a8', '#d8d6cf'];
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < stabilized ? cols[i] : '#292826';
-      ctx.fillRect(-19 + i * 16, -2, 6, 6);
+      ctx.beginPath();
+      ctx.arc(-14 + i * 14, -5, 2.6, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1258,6 +1179,7 @@ export class ParadoxRenderer {
     ctx.save();
     ctx.translate(ws.x, ws.y);
     if (ws.discovered && !isLow) this.env.drawGlow(ctx, 0, -24, 40, '#9bd9d6', 0.35);
+    if (ws.discovered && landmark(ctx, 4, 62)) { ctx.restore(); return; }
     ctx.fillStyle = ws.discovered ? '#cfd4d6' : '#6e706d';
     ctx.beginPath();
     ctx.moveTo(0, -48);
@@ -1856,7 +1778,7 @@ export class ParadoxRenderer {
     for (const trap of dungeon.traps) this.dungeonRenderer.drawFloorTrap(ctx, trap, state.time, q);
     for (const door of dungeon.doors) {
       const puzzleSolved = !!door.requiredPuzzle && !!state.flags[`puzzleSolved_${door.requiredPuzzle}`];
-      this.dungeonRenderer.drawDoor(ctx, door, puzzleSolved, true);
+      this.dungeonRenderer.drawDoor(ctx, door, puzzleSolved && dungeon.id !== 'dungeon_sanctum', true);
     }
     for (const node of dungeon.puzzles) {
       const solved = !!state.flags[`puzzleSolved_${node.puzzleId}`];
@@ -1865,7 +1787,7 @@ export class ParadoxRenderer {
 
     // Collectible glints
     for (const col of dungeon.collectibles) {
-      if (col.collected) continue;
+      if (col.collected || (col.id === 'col_sanctum_elite_drop' && !state.flags.sanctumGuardianFallen)) continue;
       const col2 = col.kind === 'record' ? '#e8d49c' : col.kind === 'equipment' ? '#6ad9cf' : '#a8f0c8';
       ctx.save();
       ctx.globalAlpha = 0.7 + Math.sin(state.time * 3 + col.x * 0.1) * 0.2;
@@ -1882,7 +1804,7 @@ export class ParadoxRenderer {
 
     const b = getDungeonBounds(dungeon);
     for (const en of state.world.enemies) {
-      if (en.dead) continue;
+      if (en.dead || !en.id.startsWith('dng_' + dungeon.id + '_')) continue;
       if (en.x < b.minX - 40 || en.x > b.maxX + 40 || en.y < b.minY - 40 || en.y > b.maxY + 40) continue;
       drawEnemy(ctx, en, state.time, q, false);
     }
@@ -1944,7 +1866,7 @@ export class ParadoxRenderer {
     // flat palette shades.
     ctx.save();
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgb(108, 122, 176)';
+    ctx.fillStyle = dungeon.id === 'dungeon_sanctum' ? '#dbd3c5' : 'rgb(108, 122, 176)';
     ctx.fillRect(camX - hw - 8, camY - hh - 8, w + 16, h + 16);
     ctx.restore();
 
@@ -1969,7 +1891,7 @@ export class ParadoxRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     for (const col of dungeon.collectibles) {
-      if (col.collected) continue;
+      if (col.collected || (col.id === 'col_sanctum_elite_drop' && !state.flags.sanctumGuardianFallen)) continue;
       if (col.x < vl - 40 || col.x > vr + 40 || col.y < vt - 40 || col.y > vb + 40) continue;
       const cg = ctx.createRadialGradient(col.x, col.y - 2, 2, col.x, col.y - 2, 42);
       cg.addColorStop(0, 'rgba(130, 200, 255, 0.75)');

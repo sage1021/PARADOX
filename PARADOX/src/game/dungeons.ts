@@ -60,7 +60,7 @@ function room(
 const buriedSanctum: DungeonDef = {
   id: 'dungeon_sanctum',
   name: 'The Buried Sanctum',
-  subtitle: 'Hidden Sanctuary • Still Quarter • [Proposal]',
+  subtitle: 'Still Quarter • The Under-Lane',
   category: 'sanctuary',
   access: { mode: 'open' },
   entryX: 2185,
@@ -98,7 +98,7 @@ const buriedSanctum: DungeonDef = {
     }),
     room('sanctum_optional', 'Echo Vault', 1220, 920, 380, 280, 'sanctuary', {
       storyNote:
-        'A deeper vault where sound returns a half-second late. Something waits here only if the visitor has lingered too long.',
+        'A deeper vault where sound returns a half-second late. An ancient guardian stands between the visitor and the resonance dust.',
       hasOptionalElite: true,
       isSecret: true,
     }),
@@ -108,7 +108,7 @@ const buriedSanctum: DungeonDef = {
     { x: 1080, y: 195, w: 120, h: 50, theme: 'sanctuary' }, // confluence -> library
     { x: 820, y: 360, w: 60, h: 130, theme: 'sanctuary' }, // confluence -> inner
     { x: 1140, y: 550, w: 80, h: 60, theme: 'sanctuary' }, // inner -> refectory (branch)
-    { x: 300, y: 340, w: 48, h: 190, theme: 'sanctuary' }, // confluence -> hidden (secret, narrow)
+    { x: 300, y: 340, w: 48, h: 190, theme: 'sanctuary' }, // entry -> hidden (secret, narrow)
     { x: 1345, y: 780, w: 50, h: 145, theme: 'sanctuary' }, // refectory -> optional elite vault (secret corridor)
   ],
   connections: [
@@ -116,15 +116,15 @@ const buriedSanctum: DungeonDef = {
     { from: 'sanctum_confluence', to: 'sanctum_library', kind: 'corridor' },
     { from: 'sanctum_confluence', to: 'sanctum_inner', kind: 'corridor' },
     { from: 'sanctum_inner', to: 'sanctum_refectory', kind: 'corridor' },
-    { from: 'sanctum_confluence', to: 'sanctum_hidden', kind: 'secret' },
+    { from: 'sanctum_entry', to: 'sanctum_hidden', kind: 'secret' },
     { from: 'sanctum_refectory', to: 'sanctum_optional', kind: 'secret' },
   ],
   doors: [
     {
       id: 'door_sanctum_north',
-      x: 1290,
-      y: 180,
-      w: 90,
+      x: 820,
+      y: 411,
+      w: 60,
       h: 18,
       kind: 'puzzle',
       requiredPuzzle: 'puz_sanctum_observation',
@@ -133,10 +133,10 @@ const buriedSanctum: DungeonDef = {
     },
     {
       id: 'door_sanctum_west',
-      x: 520,
-      y: 520,
+      x: 1171,
+      y: 550,
       w: 18,
-      h: 80,
+      h: 60,
       kind: 'locked',
       requiredKey: 'item_sanctum_key',
       opened: false,
@@ -145,10 +145,10 @@ const buriedSanctum: DungeonDef = {
     // Secret passages appear as hidden doors that open by observation/shadow.
     {
       id: 'door_secret_hidden',
-      x: 340,
-      y: 430,
-      w: 18,
-      h: 70,
+      x: 300,
+      y: 421,
+      w: 48,
+      h: 18,
       kind: 'secret',
       requiredFlag: 'flag_sanctum_secret_seen',
       opened: false,
@@ -156,9 +156,9 @@ const buriedSanctum: DungeonDef = {
     },
     {
       id: 'door_secret_vault',
-      x: 1330,
-      y: 780,
-      w: 80,
+      x: 1345,
+      y: 843,
+      w: 50,
       h: 18,
       kind: 'secret',
       requiredFlag: 'flag_sanctum_vault_seen',
@@ -209,8 +209,8 @@ const buriedSanctum: DungeonDef = {
     {
       id: 'col_sanctum_half_map',
       kind: 'record',
-      x: 1385,
-      y: 195,
+      x: 1290,
+      y: 280,
       refId: 'rec_sanctum_half_map',
       rewardShards: 35,
       rewardXp: 50,
@@ -219,8 +219,8 @@ const buriedSanctum: DungeonDef = {
     {
       id: 'col_sanctum_prayer',
       kind: 'record',
-      x: 880,
-      y: 660,
+      x: 1030,
+      y: 752,
       refId: 'rec_sanctum_prayer',
       rewardShards: 30,
       rewardXp: 40,
@@ -286,7 +286,7 @@ const buriedSanctum: DungeonDef = {
     },
   ],
   journalNote:
-    'A hidden sanctuary beneath the Still Quarter where a plaster wall records two different dates for the same lane. Its northern archive opens only when both observation stones align. [Proposal]',
+    'A hidden sanctuary beneath the Still Quarter where a plaster wall records two different dates for the same lane. Align both archive stones to open the southern canal crossing. The map and prayer reveal concealed doors.',
   isProposal: true,
 };
 
@@ -638,4 +638,28 @@ export function getDungeonBounds(d: DungeonDef): { minX: number; minY: number; m
     maxY = Math.max(maxY, c.y + c.h);
   }
   return { minX, minY, maxX, maxY };
+}
+
+// Project onto the nearest floor. Extend bridges into rooms by the actor
+// radius so the inset walkable rectangles meet without lips at the ends.
+export function sanctumPosition(d: DungeonDef, x:number, y:number, radius:number) {
+  const pad = Math.min(radius, 20);
+  let px=x, py=y, best=Infinity;
+  function consider(left:number, top:number, right:number, bottom:number) {
+    const a=Math.max(left,Math.min(right,x)), b=Math.max(top,Math.min(bottom,y));
+    const dist=(a-x)**2+(b-y)**2;
+    if (dist<best) { best=dist; px=a; py=b; }
+  }
+  for (const r of d.rooms) consider(r.x+pad,r.y+pad,r.x+r.w-pad,r.y+r.h-pad);
+  for (const c of d.corridors) {
+    const dx=c.w>c.h ? -pad : pad;
+    consider(c.x+dx,c.y-dx,c.x+c.w-dx,c.y+c.h+dx);
+  }
+  for (const door of d.doors) {
+    if (door.opened || px<=door.x-pad || px>=door.x+door.w+pad ||
+        py<=door.y-pad || py>=door.y+door.h+pad) continue;
+    if (door.w>door.h) py=py<door.y+door.h/2 ? door.y-pad : door.y+door.h+pad;
+    else px=px<door.x+door.w/2 ? door.x-pad : door.x+door.w+pad;
+  }
+  return {x:px,y:py};
 }

@@ -1,3 +1,4 @@
+import { drawSanctum } from './sanctum';
 import { getDungeonBounds } from './dungeons';
 import { DungeonDef, DungeonDoor, DungeonPuzzleDevice, FloorTrapState, GraphicsQuality } from './types';
 
@@ -34,6 +35,10 @@ export class DungeonRenderer {
     vb: number
   ): void {
     const isLow = quality === 'low';
+    if (dungeon.id === 'dungeon_sanctum' && drawSanctum(ctx,dungeon,time,isLow,vl,vr,vt,vb)) {
+      this.drawInteriorMotes(ctx,dungeon,time,quality,vl,vr,vt,vb);
+      return;
+    }
     const b = getDungeonBounds(dungeon);
     const pad = 40;
     if (b.maxX + pad < vl || b.minX - pad > vr || b.maxY + pad < vt || b.minY - pad > vb) return;
@@ -450,6 +455,22 @@ export class DungeonRenderer {
     quality: GraphicsQuality
   ): void {
     const isLow = quality === 'low';
+    if (trap.id === 'trap_sanctum_inner') {
+      const ready = trap.armed && trap.cooldown <= 0;
+      ctx.save();
+      ctx.translate(trap.hitX,trap.hitY);
+      ctx.fillStyle='#3b302a';
+      ctx.strokeStyle=ready ? '#ff8759' : '#a28b67';
+      ctx.lineWidth=3;
+      ctx.beginPath(); ctx.arc(0,0,trap.hitR,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      for(let i=0;i<9;i++){
+        ctx.rotate(Math.PI*2/9);
+        ctx.fillStyle=ready ? '#e4c697' : '#716256';
+        ctx.beginPath(); ctx.moveTo(-5,-28); ctx.lineTo(5,-28); ctx.lineTo(0,ready ? -9 : -24); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     const alpha = clampTrapAlpha(trap, time);
     ctx.save();
     ctx.globalAlpha = trap.armed ? alpha : 0.18;

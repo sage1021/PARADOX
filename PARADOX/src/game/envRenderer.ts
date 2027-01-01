@@ -1,3 +1,6 @@
+import { landscapeReady, paintBiomes } from './landscape';
+import { quarterProp, landmark } from './paintedQuarter';
+import { birchCrown } from './quarterArt';
 import { REGIONS, WORLD_SIZE } from './narrative';
 import { GraphicsQuality, PuzzleNode, RegionId, WorldProp } from './types';
 
@@ -9,12 +12,14 @@ export const TERRAIN_SCALE = TERRAIN_CACHE_SIZE / WORLD_SIZE;
  * Keeps memory low and eliminates per-frame gradient/tree-polygon allocations.
  */
 export class EnvRenderer {
+  private textured = false;
   private terrainCache: HTMLCanvasElement | null = null;
   private glowCache = new Map<string, HTMLCanvasElement>();
   private treeCache = new Map<string, HTMLCanvasElement>();
 
   public getTerrainCache(): HTMLCanvasElement {
-    if (this.terrainCache) return this.terrainCache;
+    const ready = landscapeReady();
+    if (this.terrainCache && (this.textured || !ready)) return this.terrainCache;
     const c = document.createElement('canvas');
     c.width = TERRAIN_CACHE_SIZE;
     c.height = TERRAIN_CACHE_SIZE;
@@ -331,6 +336,10 @@ export class EnvRenderer {
         }
       }
 
+      if (ready) {
+        paintBiomes(g, s);
+        this.textured = true;
+      }
       // Subtle continent horizon border
       g.strokeStyle = 'rgba(218, 206, 178, 0.28)';
       g.lineWidth = 2;
@@ -409,18 +418,7 @@ export class EnvRenderer {
         g.fillRect(-4, -11, 4, 2.2);
         g.fillRect(-9, 0, 4, 4);
         g.fillRect(5, -1, 4, 5);
-        drawLeafCrown(
-          g,
-          [
-            [-16, -52, 18],
-            [16, -50, 18],
-            [0, -64, 20],
-            [-6, -40, 16],
-            [19, -37, 13],
-            [-21, -37, 13],
-          ],
-          { ink: '#0d1a15', dark: '#143a27', mid: '#28683e', light: '#4aa24f', bright: '#97d46a' }
-        );
+        birchCrown(g);
       } else if (kind === 'kapok_tree') {
         // Thick buttress roots with ink outline and a wide clumped canopy.
         g.fillStyle = '#0f1513';
@@ -707,6 +705,7 @@ export class EnvRenderer {
     const isLow = quality === 'low';
     const shDir = p.uncannyShadow ? -1 : 1; // Subtle "something is slightly wrong" shadow direction!
     const shX = (12 * shDir - shadowSlip * 18) * s;
+    if (quarterProp(ctx,p,shX,time)) return;
 
     if (p.kind === 'tree_birch' || p.kind === 'kapok_tree' || p.kind === 'oasis_palm') {
       if (!isLow) {
@@ -1373,7 +1372,7 @@ export class EnvRenderer {
       ctx.restore();
     } else {
       ctx.fillStyle = node.kind === 'sluice_wheel' ? '#8c6d42' : '#9c9382';
-      ctx.fillRect(-10, -28, 20, 30);
+      if (node.kind === "sluice_wheel" || !landmark(ctx, 7, 42)) ctx.fillRect(-10, -28, 20, 30);
 
       // Visual state indicator (rotates clearly when interacted with!)
       ctx.save();
