@@ -1,3 +1,4 @@
+import { birchCrown } from './quarterArt';
 import { REGIONS, WORLD_SIZE } from './narrative';
 import { GraphicsQuality, PuzzleNode, RegionId, WorldProp } from './types';
 
@@ -409,18 +410,7 @@ export class EnvRenderer {
         g.fillRect(-4, -11, 4, 2.2);
         g.fillRect(-9, 0, 4, 4);
         g.fillRect(5, -1, 4, 5);
-        drawLeafCrown(
-          g,
-          [
-            [-16, -52, 18],
-            [16, -50, 18],
-            [0, -64, 20],
-            [-6, -40, 16],
-            [19, -37, 13],
-            [-21, -37, 13],
-          ],
-          { ink: '#0d1a15', dark: '#143a27', mid: '#28683e', light: '#4aa24f', bright: '#97d46a' }
-        );
+        birchCrown(g);
       } else if (kind === 'kapok_tree') {
         // Thick buttress roots with ink outline and a wide clumped canopy.
         g.fillStyle = '#0f1513';

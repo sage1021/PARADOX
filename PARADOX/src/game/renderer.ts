@@ -1,3 +1,4 @@
+import { QuarterArt } from './quarterArt';
 import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
 import { drawCatalogueCharacter } from './characterCatalogueRenderer';
 import { labelState } from './labelState';
@@ -122,6 +123,7 @@ interface DrawEntry {
 const REGION_LIST: RegionId[] = ['settlement', 'desert', 'rainforest', 'fractured', 'coast'];
 
 export class ParadoxRenderer {
+  private quarter = new QuarterArt();
   private env = new EnvRenderer();
   private dungeonRenderer = new DungeonRenderer();
   private drawPool: DrawEntry[] = [];
@@ -200,6 +202,7 @@ export class ParadoxRenderer {
     }
 
     // 2. Roads & settlement plaza flagstones
+    this.quarter.ground(ctx, vl, vt, vr, vb);
     this.drawRoads(ctx, state.world, isLow, vl, vr, vt, vb);
     this.drawSettlementPlaza(ctx, state.time, vl, vr, vt, vb);
 
@@ -839,45 +842,9 @@ export class ParadoxRenderer {
 
   private drawSettlementPlaza(ctx: CanvasRenderingContext2D, _time: number, vl: number, vr: number, vt: number, vb: number): void {
     if (2400 + 280 < vl || 2400 - 280 > vr || 2400 + 280 < vt || 2400 - 280 > vb) return;
-    // Octagonal stylized low-poly plaza flagstones
     ctx.save();
     ctx.translate(2400, 2400);
-    ctx.fillStyle = '#9e9788';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const x = Math.cos(a) * 238;
-      const y = Math.sin(a) * 238;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#6d675c';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Inner worn flagstone rings and radial wear spokes (batched, settlement-only detail)
-    ctx.strokeStyle = 'rgba(92, 86, 72, 0.55)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (const rad of [92, 158, 205]) {
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        const x = Math.cos(a) * rad;
-        const y = Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      ctx.moveTo(Math.cos(a) * 58, Math.sin(a) * 58);
-      ctx.lineTo(Math.cos(a) * 232, Math.sin(a) * 232);
-    }
-    ctx.stroke();
-
+    this.quarter.plaza(ctx);
     if (!this.deferOverlay) this.drawSettlementPlazaLabels(ctx);
     ctx.restore();
   }
