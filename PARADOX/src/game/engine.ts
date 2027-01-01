@@ -20,7 +20,7 @@ import {
 } from './narrative';
 import { WorldLinkTarget } from './characterVfx';
 import { ParadoxRenderer, RenderState } from './renderer';
-import { DUNGEON_CATALOG, getDungeonById, getDungeonBounds } from './dungeons';
+import { DUNGEON_CATALOG, getDungeonBounds } from './dungeons';
 import { NPC_ROLE_LINES, REGION_CHAIN_NOTES, REGION_ROLE_LINES } from './population';
 import {
   computeCharacterStats,
@@ -104,6 +104,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 export class ParadoxEngine {
+  private dungeons = structuredClone(DUNGEON_CATALOG);
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private minimapCanvas: HTMLCanvasElement | null = null;
@@ -416,6 +417,8 @@ export class ParadoxEngine {
     audio.unlock();
     this.saveLockedByUnreadable = false;
     this.world = buildWorld();
+    this.dungeons = structuredClone(DUNGEON_CATALOG);
+    this.interiorTrapsByDungeon.clear();
     this.interior = { activeId: null, returnX: 2400, returnY: 2515, returnRegion: 'settlement' };
     this.chars = createInitialCharacters();
     this.unlockedSet = new Set(['jon']);
@@ -744,6 +747,7 @@ export class ParadoxEngine {
   }
 
   public fastTravel(wsId: string): void {
+    if (this.interior.activeId) return;
     const ws = this.world.waystones.find((w) => w.id === wsId && w.discovered);
     if (!ws) return;
     this.playerX = ws.x;
@@ -833,6 +837,7 @@ export class ParadoxEngine {
     const prefix = `dng_${dungeonId}_`;
     this.world.enemies = this.world.enemies.filter((e) => !e.id.startsWith(prefix));
     delete this.flags[`dungeonSpawned_${dungeonId}`];
+    delete this.flags[`dungeonSpawned_${dungeonId}_elite`];
   }
 
   public advanceDialogue(): void {
@@ -3221,7 +3226,7 @@ export class ParadoxEngine {
     }
 
     // Dungeon entrances in the overworld.
-    for (const d of DUNGEON_CATALOG) {
+    for (const d of this.dungeons) {
       const dd = Math.hypot(d.entryX - this.playerX, d.entryY - this.playerY);
       if (dd < 120 && dd < bestD) {
         bestD = dd;
@@ -3395,7 +3400,7 @@ export class ParadoxEngine {
 
   public getActiveDungeon(): DungeonDef | null {
     if (!this.interior.activeId) return null;
-    return getDungeonById(this.interior.activeId) ?? null;
+    return this.dungeons.find(d => d.id === this.interior.activeId) ?? null;
   }
 
   /**
@@ -3428,7 +3433,7 @@ export class ParadoxEngine {
   }
 
   public enterDungeon(dungeonId: string): void {
-    const dungeon = getDungeonById(dungeonId);
+    const dungeon = this.dungeons.find(d => d.id === dungeonId);
     if (!dungeon || this.interior.activeId) return;
     const gate = this.canEnterDungeon(dungeon);
     if (!gate.ok) {
@@ -3537,13 +3542,18 @@ export class ParadoxEngine {
           const kind = r.hasEncounter as unknown as never;
           this.world.enemies.push(createEnemy(`dng_${d.id}_${r.id}`, kind, 'settlement', r.x + r.w * 0.5, r.y + r.h * 0.5));
         }
-        if (r.hasOptionalElite) {
-          // Optional elite appears only after the sanctum's north door is solved
-          if (this.flags['puzzleSolved_puz_sanctum_observation']) {
-            this.world.enemies.push(createEnemy(`dng_${d.id}_${r.id}_elite`, 'elite_desert', 'settlement', r.x + r.w * 0.5, r.y + r.h * 0.5));
-          }
-        }
       }
+    }
+    // A puzzle can unlock the room after the first encounter update.
+    const gate = d.id === 'dungeon_temple' ? 'puz_temple_sunlock' :
+      d.id === 'dungeon_sanctum' ? 'puz_sanctum_observation' : null;
+    const eliteKey = key + '_elite';
+    if (gate && this.flags['puzzleSolved_' + gate] && !this.flags[eliteKey]) {
+      for (const r of d.rooms) {
+        if (!r.hasOptionalElite) continue;
+        this.world.enemies.push(createEnemy(`dng_${d.id}_${r.id}_elite`, 'elite_desert', 'settlement', r.x + r.w / 2, r.y + r.h / 2));
+      }
+      this.flags[eliteKey] = true;
     }
     // Return only this dungeon's own encounters. Other dungeons reuse local
     // room coordinates, so a bounds check would leak leftover enemies between dungeons.
@@ -3784,18 +3794,18 @@ export class ParadoxEngine {
         openedSeals: this.world.seals.filter((s) => s.opened).map((s) => s.id),
         solvedPuzzles: Array.from(this.world.solvedPuzzles),
         solvedDungeonPuzzles: Object.fromEntries(
-          DUNGEON_CATALOG.map((d) => [d.id, Object.fromEntries(d.puzzles.map((p) => [p.id, p.state]))])
+          this.dungeons.map((d) => [d.id, Object.fromEntries(d.puzzles.map((p) => [p.id, p.state]))])
         ),
-        discoveredDungeons: DUNGEON_CATALOG.filter((d) => !!this.flags[`dungeonFound_${d.id}`]).map((d) => d.id),
-        clearedDungeons: DUNGEON_CATALOG.filter((d) => !!this.flags[`dungeonCleared_${d.id}`]).map((d) => d.id),
+        discoveredDungeons: this.dungeons.filter((d) => !!this.flags[`dungeonFound_${d.id}`]).map((d) => d.id),
+        clearedDungeons: this.dungeons.filter((d) => !!this.flags[`dungeonCleared_${d.id}`]).map((d) => d.id),
         completedDungeonRooms: Object.fromEntries(
-          DUNGEON_CATALOG.map((d) => [d.id, d.rooms.filter((r) => !!this.flags[`dungeonRoom_${d.id}_${r.id}`]).map((r) => r.id)])
+          this.dungeons.map((d) => [d.id, d.rooms.filter((r) => !!this.flags[`dungeonRoom_${d.id}_${r.id}`]).map((r) => r.id)])
         ),
         triggeredDungeonTraps: Object.fromEntries(
-          DUNGEON_CATALOG.flatMap((d) => d.traps.map((t) => [`dungeonTrap_${d.id}_${t.id}`, (this.flags[`dungeonTrap_${d.id}_${t.id}`] as unknown as number) ?? 0]))
+          this.dungeons.flatMap((d) => d.traps.map((t) => [`dungeonTrap_${d.id}_${t.id}`, (this.flags[`dungeonTrap_${d.id}_${t.id}`] as unknown as number) ?? 0]))
         ),
         openedDungeonDoors: Object.fromEntries(
-          DUNGEON_CATALOG.map((d) => [
+          this.dungeons.map((d) => [
             d.id,
             [...d.doors, ...d.exteriorDoors].filter((door) => door.opened).map((door) => door.id),
           ])
@@ -3871,6 +3881,8 @@ export class ParadoxEngine {
         typeof v === 'string' && (PLAYABLE_ORDER as string[]).includes(v);
 
       this.world = buildWorld();
+      this.dungeons = structuredClone(DUNGEON_CATALOG);
+      this.interiorTrapsByDungeon.clear();
       this.chars = createInitialCharacters();
       const savedUnlocked = strArr(d.unlockedChars).filter(isPlayableId);
       this.unlockedSet = new Set<PlayableCharacterId>(savedUnlocked.length ? savedUnlocked : ['jon']);
@@ -3945,7 +3957,7 @@ export class ParadoxEngine {
       // Restore interior/dungeon flags
       this.interior.activeId = null; // Always resume in overworld
       // Rehydrate dungeon collections from flag-backed storage (no schema break)
-      for (const dungeon of DUNGEON_CATALOG) {
+      for (const dungeon of this.dungeons) {
         for (const col of dungeon.collectibles) {
           if (this.flags[`dungeonCol_${dungeon.id}_${col.id}`]) col.collected = true;
         }
@@ -4265,7 +4277,7 @@ export class ParadoxEngine {
       totalLandmarks: this.world.landmarks.length,
       treasureCount: this.world.treasures.filter((t) => t.collected).length,
       totalTreasures: this.world.treasures.length,
-      dungeons: DUNGEON_CATALOG.map((d) => ({
+      dungeons: this.dungeons.map((d) => ({
         id: d.id,
         name: d.name,
         subtitle: d.subtitle,
@@ -4276,7 +4288,7 @@ export class ParadoxEngine {
         totalRoomCount: d.rooms.length,
         isProposal: d.isProposal,
       })),
-      journal: DUNGEON_CATALOG.map((d) => ({
+      journal: this.dungeons.map((d) => ({
         id: d.id,
         name: d.name,
         subtitle: d.subtitle,
@@ -4288,9 +4300,9 @@ export class ParadoxEngine {
         note: d.journalNote,
         isProposal: !!d.isProposal,
       })),
-      dungeonCount: DUNGEON_CATALOG.filter((d) => !!this.flags[`dungeonFound_${d.id}`]).length,
-      totalDungeons: DUNGEON_CATALOG.length,
-      clearedDungeonCount: DUNGEON_CATALOG.filter((d) => !!this.flags[`dungeonCleared_${d.id}`]).length,
+      dungeonCount: this.dungeons.filter((d) => !!this.flags[`dungeonFound_${d.id}`]).length,
+      totalDungeons: this.dungeons.length,
+      clearedDungeonCount: this.dungeons.filter((d) => !!this.flags[`dungeonCleared_${d.id}`]).length,
       sharedItems,
       upgrades: { ...this.upgrades },
       interactPrompt: this.interactPrompt,

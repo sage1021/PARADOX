@@ -62,8 +62,7 @@ export const WorldMapModal: React.FC<Props> = ({ snap, onClose, onFastTravel }) 
               CONTINENT ATLAS — {exploredPct}% CHARTED
             </h2>
             <p className="text-[11px] text-[#cfc6b4]/75">
-              Five regions surround the Still Quarter. Unexplored sectors stay veiled until visited. Select any
-              discovered Waystone to fast-travel.
+              Five regions surround the Still Quarter. Unexplored sectors stay veiled until visited. {snap.inInterior ? 'Leave the dungeon to fast-travel.' : 'Select any discovered Waystone to fast-travel.'}
             </p>
           </div>
           <button
@@ -187,15 +186,15 @@ export const WorldMapModal: React.FC<Props> = ({ snap, onClose, onFastTravel }) 
               {snap.waystones.map((ws) => (
                 <button
                   key={ws.id}
-                  disabled={!ws.discovered}
+                  disabled={snap.inInterior || !ws.discovered}
                   onClick={() => onFastTravel(ws.id)}
                   style={{ left: pct(ws.x), top: pct(ws.y) }}
                   className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center transition ${
-                    ws.discovered
+                    ws.discovered && !snap.inInterior
                       ? 'bg-[#6ad9cf] text-[#0c1b1e] hover:scale-125 ring-1 ring-white cursor-pointer'
                       : 'bg-white/15 text-white/30 cursor-not-allowed'
                   }`}
-                  title={ws.discovered ? `Fast-travel: ${ws.name}` : 'Undiscovered Waystone'}
+                  title={snap.inInterior ? 'Leave the dungeon to fast-travel' : ws.discovered ? `Fast-travel: ${ws.name}` : 'Undiscovered Waystone'}
                 >
                   <MapPin className="w-3 h-3" />
                 </button>
@@ -217,7 +216,7 @@ export const WorldMapModal: React.FC<Props> = ({ snap, onClose, onFastTravel }) 
             {/* Map legend */}
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 rounded-lg bg-white/[0.03] border border-white/10 px-3 py-2 text-[10px] text-[#cfc6b4]">
               <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#6ad9cf] ring-1 ring-white" /> Waystone (click to travel)
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#6ad9cf] ring-1 ring-white" /> Waystone {snap.inInterior ? '(unavailable indoors)' : '(click to travel)'}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#e8dfc8] ring-1 ring-[#0b0f14]/70" /> Charted landmark
@@ -331,10 +330,10 @@ export const WorldMapModal: React.FC<Props> = ({ snap, onClose, onFastTravel }) 
                 {snap.waystones.map((ws) => (
                   <button
                     key={ws.id}
-                    disabled={!ws.discovered}
+                    disabled={snap.inInterior || !ws.discovered}
                     onClick={() => onFastTravel(ws.id)}
                     className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition ${
-                      ws.discovered
+                      ws.discovered && !snap.inInterior
                         ? 'bg-white/[0.04] hover:bg-[#6ad9cf]/15 border-[#6ad9cf]/35 text-[#f2ede2] cursor-pointer'
                         : 'bg-white/[0.015] border-white/5 text-white/30 cursor-not-allowed'
                     }`}
