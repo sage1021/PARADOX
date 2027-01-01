@@ -1,3 +1,4 @@
+import { landscapeReady, paintBiomes } from './landscape';
 import { quarterProp, landmark } from './paintedQuarter';
 import { birchCrown } from './quarterArt';
 import { REGIONS, WORLD_SIZE } from './narrative';
@@ -11,12 +12,14 @@ export const TERRAIN_SCALE = TERRAIN_CACHE_SIZE / WORLD_SIZE;
  * Keeps memory low and eliminates per-frame gradient/tree-polygon allocations.
  */
 export class EnvRenderer {
+  private textured = false;
   private terrainCache: HTMLCanvasElement | null = null;
   private glowCache = new Map<string, HTMLCanvasElement>();
   private treeCache = new Map<string, HTMLCanvasElement>();
 
   public getTerrainCache(): HTMLCanvasElement {
-    if (this.terrainCache) return this.terrainCache;
+    const ready = landscapeReady();
+    if (this.terrainCache && (this.textured || !ready)) return this.terrainCache;
     const c = document.createElement('canvas');
     c.width = TERRAIN_CACHE_SIZE;
     c.height = TERRAIN_CACHE_SIZE;
@@ -333,6 +336,10 @@ export class EnvRenderer {
         }
       }
 
+      if (ready) {
+        paintBiomes(g, s);
+        this.textured = true;
+      }
       // Subtle continent horizon border
       g.strokeStyle = 'rgba(218, 206, 178, 0.28)';
       g.lineWidth = 2;

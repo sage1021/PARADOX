@@ -1,3 +1,4 @@
+import { material, paintWater } from './landscape';
 import { quarterSurface, landmark } from './paintedQuarter';
 import { QuarterArt, timberCrossing } from './quarterArt';
 import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
@@ -208,7 +209,7 @@ export class ParadoxRenderer {
     this.drawSettlementPlaza(ctx, state.time, vl, vr, vt, vb);
     quarterSurface(ctx, vl, vt, vr, vb);
 
-    // 3. Water, oasis, waterfall pools, wetlands & chasms (zero ctx.clip)
+    // 3. Water, wetlands and chasms
     this.drawWater(ctx, state.world, state.time, q, vl, vr, vt, vb);
     this.drawWadeRings(ctx, state, isLow);
 
@@ -807,11 +808,11 @@ export class ParadoxRenderer {
     vb: number
   ): void {
     const pal = {
-      cobble: { edge: '#4a4c46', fill: '#8a8577' },
-      sand_trail: { edge: '#7c5f3c', fill: '#c9ab78' },
-      forest_path: { edge: '#1f3427', fill: '#5a4c38' },
-      broken_slate: { edge: '#2f2938', fill: '#76687f' },
-      coastal_stone: { edge: '#2f4549', fill: '#8a9c9c' },
+      cobble: { cell: 11, edge: '#4a4c46', fill: '#8a8577' },
+      sand_trail: { cell: 8, edge: '#7c5f3c', fill: '#c9ab78' },
+      forest_path: { cell: 9, edge: '#1f3427', fill: '#5a4c38' },
+      broken_slate: { cell: 10, edge: '#2f2938', fill: '#76687f' },
+      coastal_stone: { cell: 11, edge: '#2f4549', fill: '#8a9c9c' },
     };
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -833,7 +834,7 @@ export class ParadoxRenderer {
       ctx.lineWidth = r.width + 14;
       ctx.stroke();
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = p.fill;
+      ctx.strokeStyle = material(ctx, p.cell) ?? p.fill;
       ctx.lineWidth = r.width;
       if (!isLow && r.style === 'broken_slate') ctx.setLineDash([44, 10]);
       ctx.stroke();
@@ -917,66 +918,9 @@ export class ParadoxRenderer {
       const w = world.water[i];
       if (w.x + w.w < vl || w.x > vr || w.y + w.h < vt || w.y > vb) continue;
 
-      // Bank edge
-      ctx.fillStyle =
-        w.kind === 'chasm'
-          ? '#2c242e'
-          : w.kind === 'oasis'
-          ? '#8fa368'
-          : w.kind === 'wetland'
-          ? '#52695c'
-          : '#a89f88';
-      ctx.fillRect(w.x - 8, w.y - 8, w.w + 16, w.h + 16);
-
-      // Outer & inner flat low-poly depth bands
-      ctx.fillStyle =
-        w.kind === 'chasm'
-          ? '#14111a'
-          : w.kind === 'sea'
-          ? '#1e4e63'
-          : w.kind === 'wetland'
-          ? '#2e5d5e'
-          : '#266d7a';
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-
-      ctx.fillStyle =
-        w.kind === 'chasm'
-          ? '#1d1826'
-          : w.kind === 'sea'
-          ? '#27627a'
-          : w.kind === 'wetland'
-          ? '#3a7070'
-          : '#348896';
-      ctx.fillRect(w.x + 12, w.y + 12, Math.max(4, w.w - 24), Math.max(4, w.h - 24));
-
-      if (w.kind !== 'chasm') {
-        // Dark wet shoreline band just inside the bank
-        ctx.strokeStyle = 'rgba(10, 30, 36, 0.20)';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(w.x + 3, w.y + 3, w.w - 6, w.h - 6);
-
-        // Gently breathing foam edge (offset by time; skipped on Low)
-        if (quality !== 'low') {
-          const foamInset = 8 + Math.sin(time * 1.5 + w.x * 0.01) * 1.6;
-          ctx.strokeStyle = 'rgba(238, 252, 252, 0.30)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(w.x + foamInset, w.y + foamInset, w.w - foamInset * 2, w.h - foamInset * 2);
-
-          // Sea-specific breaking foam ticks along the northern shoreline
-          if (w.kind === 'sea') {
-            ctx.strokeStyle = 'rgba(245, 253, 253, 0.5)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            const xs = Math.max(w.x + 30, Math.floor(vl / 95) * 95);
-            const xe = Math.min(w.x + w.w - 30, vr);
-            for (let x = xs; x < xe; x += 95) {
-              const yy = w.y + 18 + Math.sin(time * 1.8 + x * 0.03) * 3;
-              ctx.moveTo(x, yy);
-              ctx.lineTo(x + 26, yy + 1.5);
-            }
-            ctx.stroke();
-          }
-        }
+      if (!paintWater(ctx, w, time, quality === 'low')) {
+        ctx.fillStyle = w.kind === 'chasm' ? '#211b29' : '#327b85';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
       }
 
       if (w.kind !== 'chasm') {
