@@ -113,6 +113,7 @@ export class ParadoxEngine {
 
   private rafId = 0;
   private lastTime = 0;
+  private nextBackdropFrame = 0;
   private time = 0;
   private playTime = 0;
   private snapshotTimer = 0;
@@ -393,7 +394,12 @@ export class ParadoxEngine {
       }
       const dt = Math.min(0.05, Math.max(0.001, raw));
       this.update(dt);
-      this.render(dt);
+      // Static modal screens can reuse the previous frame between repaints.
+      if (this.phase === 'playing' || this.phase === 'dialogue' ||
+          this.time >= this.nextBackdropFrame) {
+        this.render(dt);
+        this.nextBackdropFrame = this.time + 0.1;
+      }
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
@@ -1358,8 +1364,7 @@ export class ParadoxEngine {
   }
 
   private handleResize = (): void => {
-    // The world is presented through a low-res pixel buffer, so the display
-    // canvas keeps a 1:1 backing store (one display pixel per CSS pixel).
+    // Use a CSS-pixel backing store to bound software rendering costs.
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.canvas.width = this.width;

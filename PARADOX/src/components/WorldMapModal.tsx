@@ -90,27 +90,8 @@ export const WorldMapModal: React.FC<Props> = ({ snap, onClose, onFastTravel }) 
                 }}
               />
 
-              {/* Pixel chart grid over the terrain washes */}
-              <div
-                className="absolute inset-0 opacity-35 pointer-events-none"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(rgba(11,15,20,0.55) 1px, transparent 1px), linear-gradient(90deg, rgba(11,15,20,0.55) 1px, transparent 1px)',
-                  backgroundSize: '8px 8px',
-                }}
-              />
-
-              {/* Simplified roads & water lines */}
-              <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full opacity-80">
-                <rect x="10.8" y="88.1" width="78.3" height="7.5" fill="#1e4e63" />
-                <rect x="30.8" y="74.1" width="38.3" height="2.6" fill="#2e5d5e" />
-                <rect x="30.4" y="31.1" width="40.4" height="2.4" fill="#266d7a" />
-                <rect x="31" y="36.4" width="2.7" height="26.6" fill="#16121c" />
-                <rect x="71.6" y="33.7" width="2.8" height="32.5" fill="#16121c" />
-                <line x1="13" y1="50" x2="87" y2="50" stroke="#e4dac4" strokeWidth="1.2" />
-                <line x1="50" y1="15" x2="50" y2="85" stroke="#e4dac4" strokeWidth="1.2" />
-                <line x1="34" y1="81.6" x2="73.3" y2="76.6" stroke="#e4dac4" strokeWidth="0.9" />
-              </svg>
+              <div aria-hidden="true" className="absolute inset-0 pointer-events-none"
+                style={{ background: "url('/illustrated/continent.webp') center / 100% 100%", maskImage: 'linear-gradient(black 55%,transparent 94%)' }} />
 
               {/* Progressive 24x24 Fog-of-War overlay */}
               <div
@@ -121,7 +102,7 @@ export const WorldMapModal: React.FC<Props> = ({ snap, onClose, onFastTravel }) 
                 }}
               >
                 {snap.fogGrid.map((val, idx) => (
-                  <div key={idx} className={val ? 'bg-transparent' : 'bg-[#0d1016]/80'} />
+                  <div key={idx} className={val ? 'bg-transparent' : 'bg-[#0d1016]/50'} />
                 ))}
               </div>
 

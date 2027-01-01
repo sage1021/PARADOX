@@ -6,9 +6,9 @@ import { ParadoxEmblem } from './Portraits';
 type MenuPanel = 'menu' | 'settings' | 'credits';
 
 const QUALITY_COPY: Record<GraphicsQuality, string> = {
-  low: '180 px pixel grid. Lightest load; no blur or heavy weather.',
-  medium: '240 px pixel grid. Balanced pixel detail and full effects.',
-  high: '320 px pixel grid. Finest pixels, full vegetation and weather.',
+  low: 'Reduced vegetation and weather effects.',
+  medium: 'Balanced scenery and effects.',
+  high: 'Full vegetation and weather detail.',
 };
 
 const DENSITY_COPY: Record<PopulationDensity, string> = {
@@ -33,7 +33,7 @@ function MenuRow({
   return (
     <button
       onClick={onClick}
-      className="group relative flex w-full items-center gap-4 border-t border-white/10 py-2.5 text-left sm:py-3.5 transition-colors duration-200 hover:border-[#d9ccb2]/45 focus:outline-none focus-visible:bg-white/5 cursor-pointer"
+      className="group relative flex w-full items-center gap-4 border border-[#b79958]/60 bg-[#101720]/85 rounded-sm px-4 mt-2 py-2.5 text-left sm:py-3.5 transition-colors duration-200 hover:border-[#d9ccb2]/45 focus:outline-none focus-visible:bg-white/5 cursor-pointer"
     >
       <span className="w-6 font-mono-tech text-[10px] tracking-widest text-[#cfc6b4]/45 transition-colors group-hover:text-[#e8dfc8]/80">
         {index}
@@ -108,7 +108,9 @@ export function TitleMenu({
   return (
     <div className="fixed inset-0 z-20 select-none">
       {/* Cinematic wash over the live world */}
-      <div className="pointer-events-none absolute inset-0 bg-[#05080d]/58" />
+      <div className="pointer-events-none absolute inset-0 bg-[#090f18]" />
+      <div className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('/illustrated/continent.webp')"}} />
+      <div className="pointer-events-none absolute inset-3 border border-[#dcb869]/50 z-10" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,transparent_0%,rgba(6,8,12,0.32)_58%,rgba(4,6,9,0.9)_100%)]" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#05080d]/95 via-[#05080d]/62 to-[#05080d]/20" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#04060a]/85 to-transparent" />
@@ -119,7 +121,7 @@ export function TitleMenu({
             <ParadoxEmblem size={34} />
             <div className="h-[1px] flex-1 max-w-[64px] bg-gradient-to-r from-[#d9ccb2]/70 to-transparent" />
             <span className="font-mono-tech text-[9px] uppercase tracking-[0.22em] text-[#e0c285]/80">
-              PARADOX · 2D Pixel Build
+              PARADOX · Illustrated 2D RPG
             </span>
           </div>
 
@@ -130,7 +132,7 @@ export function TitleMenu({
             A world that remembers differently
           </p>
           <p className="mt-4 hidden max-w-[350px] text-[13px] leading-relaxed text-[#ded5c3]/75 sm:block">
-            Five regions share one buried record, drawn in rich pixel art. Read what the land keeps, and
+            Five regions share one buried record. Read what the land keeps, and
             decide which version of it walks away.
           </p>
 
@@ -216,9 +218,9 @@ export function TitleMenu({
                   <ChevronLeft className="h-3.5 w-3.5" /> Back
                 </button>
                 <div className="border-t border-white/10 pt-4">
-                  <div className="font-display text-sm tracking-[0.18em] text-[#f5f0e6]">PARADOX — 2D PIXEL BUILD</div>
+                  <div className="font-display text-sm tracking-[0.18em] text-[#f5f0e6]">PARADOX — ILLUSTRATED 2D RPG</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-[#c9c0ae]/70">
-                    The 2D pixel-art build of PARADOX. World, characters and records are draft material and may
+                    The illustrated 2D build of PARADOX. World, characters and records are draft material and may
                     change.
                   </p>
                   <dl className="mt-4 space-y-3 text-[11px]">

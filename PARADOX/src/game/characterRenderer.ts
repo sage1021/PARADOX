@@ -1,3 +1,4 @@
+import { paintActor } from './illustrated';
 import {
   CHARACTER_RIGS,
   CharacterPose,
@@ -101,6 +102,12 @@ export function drawPlayableCharacter(ctx: CanvasRenderingContext2D, p: Characte
     drawCharacterAuraVfx(ctx, id, x, y, time, anim, pressure, quality, eq.keepsake === 'eq_viv_lens');
     ctx.restore();
   }
+
+  const opacity = anim === 'death' ? 1 - p.deathProgress * 0.78 :
+    (p.flicker || hitFlash > 0) && Math.floor(time * 18) % 2 === 0 ? 0.6 : 1;
+  if (paintActor(ctx, id, anim, x, y, facing, time,
+    anim === 'death' ? p.deathProgress : p.animProgress,
+    baseAlpha * opacity, p.scaleXOverride, p.scaleYOverride)) return;
 
   // 3. Jon Lee Han's articulated second-timeline overlapping silhouette (0.16s out of phase)
   if (id === 'jon' && !p.skipAura && anim !== 'death' && (!isLow || pressure > 30 || anim === 'ability')) {

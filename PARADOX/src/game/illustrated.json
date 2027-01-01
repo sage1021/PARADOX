@@ -1,0 +1,230 @@
+{
+  "jon": {
+    "idle": {
+      "count": 4,
+      "fps": 5,
+      "loop": true
+    },
+    "walk": {
+      "count": 8,
+      "fps": 9,
+      "loop": true
+    },
+    "run": {
+      "count": 8,
+      "fps": 14,
+      "loop": true
+    },
+    "attack": {
+      "count": 6,
+      "fps": 11,
+      "loop": false
+    },
+    "dodge": {
+      "count": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "ability": {
+      "count": 8,
+      "fps": 10,
+      "loop": false
+    },
+    "hit": {
+      "count": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "count": 6,
+      "fps": 8,
+      "loop": false
+    },
+    "interact": {
+      "count": 4,
+      "fps": 7,
+      "loop": false
+    },
+    "idle2": {
+      "count": 5,
+      "fps": 5,
+      "loop": true
+    }
+  },
+  "yu": {
+    "idle": {
+      "count": 4,
+      "fps": 5,
+      "loop": true
+    },
+    "walk": {
+      "count": 8,
+      "fps": 9,
+      "loop": true
+    },
+    "run": {
+      "count": 8,
+      "fps": 14,
+      "loop": true
+    },
+    "attack": {
+      "count": 8,
+      "fps": 11,
+      "loop": false
+    },
+    "dodge": {
+      "count": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "ability": {
+      "count": 8,
+      "fps": 10,
+      "loop": false
+    },
+    "hit": {
+      "count": 5,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "count": 6,
+      "fps": 8,
+      "loop": false
+    },
+    "interact": {
+      "count": 4,
+      "fps": 7,
+      "loop": false
+    },
+    "idle2": {
+      "count": 4,
+      "fps": 5,
+      "loop": true
+    }
+  },
+  "vivian": {
+    "idle": {
+      "count": 6,
+      "fps": 5,
+      "loop": true
+    },
+    "walk": {
+      "count": 8,
+      "fps": 9,
+      "loop": true
+    },
+    "run": {
+      "count": 8,
+      "fps": 14,
+      "loop": true
+    },
+    "attack": {
+      "count": 8,
+      "fps": 11,
+      "loop": false
+    },
+    "dodge": {
+      "count": 6,
+      "fps": 12,
+      "loop": false
+    },
+    "ability": {
+      "count": 8,
+      "fps": 10,
+      "loop": false
+    },
+    "hit": {
+      "count": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "death": {
+      "count": 6,
+      "fps": 8,
+      "loop": false
+    },
+    "interact": {
+      "count": 4,
+      "fps": 7,
+      "loop": false
+    },
+    "idle2": {
+      "count": 4,
+      "fps": 5,
+      "loop": true
+    }
+  },
+  "smith": {
+    "idle": {
+      "count": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "count": 6,
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "healer": {
+    "idle": {
+      "count": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "count": 6,
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "watch": {
+    "idle": {
+      "count": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "count": 6,
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "guard": {
+    "idle": {
+      "count": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "count": 6,
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "historian": {
+    "idle": {
+      "count": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "count": 6,
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "quest": {
+    "idle": {
+      "count": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "walk": {
+      "count": 6,
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

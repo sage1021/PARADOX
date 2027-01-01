@@ -442,7 +442,7 @@ export const CodexModal: React.FC<Props> = ({ snap, onClose, onTrackQuest }) => 
           {tab === 'system' && (
             <div className="space-y-3">
               <p className="text-xs italic text-[#cfc6b4]/85 bg-white/[0.025] border border-white/10 rounded-lg p-3">
-                The Paradox Class is not a conventional team — it is a system. Each member represents a different point of failure in logic and reality, and each is part of the reason the others have not collapsed. Select any of the 10 catalogued individuals (of {TOTAL_PLANNED_PARADOX_CLASS} planned) to inspect their live low-poly visual model and animations.
+                The Paradox Class is not a conventional team — it is a system. Each member represents a different point of failure in logic and reality, and each is part of the reason the others have not collapsed. Select any of the 10 catalogued individuals (of {TOTAL_PLANNED_PARADOX_CLASS} planned) to inspect their live character model and animations.
               </p>
 
               {/* Live Articulated Visual Inspector */}

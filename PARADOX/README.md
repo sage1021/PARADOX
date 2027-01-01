@@ -13,7 +13,7 @@ which version of it walks away.
 | [`CHARACTERS.md`](CHARACTERS.md) | The ten established characters, their sheet looks, roles and palettes |
 | [`CONTROLS.md`](CONTROLS.md) | Every key, mouse button and menu option |
 | [`QA.md`](QA.md) | Checks run, results, the bug found and fixed, and open gaps |
-| `../PARADOX-3D/README.md` | The 3D game build (the game direction) |
+| `../PARADOX-3D/README.md` | Legacy 3D experiment |
 | `../docs/` | Unity target module documents (module 8, module 9, performance standard) |
 
 ## Run
@@ -21,6 +21,7 @@ which version of it walks away.
 ```bash
 cd PARADOX
 npm ci
+npm test         # dungeon regression suite
 npm run dev      # Vite dev server, default http://localhost:5173/
 npm run build    # production bundle in dist/ (single inlined index.html)
 npm run preview  # serve the production bundle
@@ -30,8 +31,7 @@ Stack: Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4. The world is drawn on
 a canvas by `src/game/engine.ts`; menus, HUD and modals are React components.
 Use a current Node LTS release (Vite 7 needs Node 20.19+ or 22.12+).
 
-The production build is one self-contained `dist/index.html` (about 769 kB,
-226 kB gzip).
+Serve the whole dist/ directory at the site root. The HTML requires external artwork. Run from a full checkout so the art script can access ../public/assets/characters/ and the menu reference. npm run dev and npm run build prepare these assets automatically. Run npm run typecheck for static checks.
 
 ## What is in the build
 
@@ -160,7 +160,7 @@ Stored in browser `localStorage`.
 
 | Key | Content |
 | --- | --- |
-| `paradox_evolution_save_v2` | The save file, JSON, `version: 2` |
+| `paradox_evolution_save_v2` | The save file, JSON, `version: 3` |
 | `paradox_evolution_quality_v2` | Graphics quality: `low`, `medium`, `high` |
 | `paradox_population_density_v1` | Population density: `low`, `medium`, `high` |
 
@@ -198,13 +198,13 @@ PARADOX/
   README.md                this file
   CHARACTERS.md            character reference sheet roster and looks
   assets/characters/       character-sheet.png (recreated reference sheet)
-  PIXEL_ART.md             pixel pipeline and art direction
+  PIXEL_ART.md             illustrated art direction
   CONTROLS.md              full controls reference
   QA.md                    checks, results, known gaps
   qa/                      screenshots from QA passes
   src/
     App.tsx                mounts the canvas and engine, routes modals and HUD
-    index.css              Tailwind, fonts, .pixel-canvas, glass panels
+    index.css              Tailwind, fonts, glass panels
     main.tsx               React entry
     components/
       TitleMenu.tsx        PARADOX title menu and settings
@@ -218,7 +218,7 @@ PARADOX/
       engine.ts            game loop, input, saves, quests, combat, interaction
       renderer.ts          world render, overlay render, interior render, lighting
       envRenderer.ts       terrain cache, washes, trees, houses, ruins, bridges
-      pixelPass.ts         low-res buffer, grade, palette snap, ink outline, upscale
+      illustrated.ts       optimized animation clips and bounded cache
       labelState.ts        shared switch that defers world labels to the overlay
       dungeonRenderer.ts   interior rooms, doors, traps, puzzles, floor props
       dungeons.ts          dungeon catalog and layout helpers
@@ -236,22 +236,8 @@ PARADOX/
   node_modules/            dependencies (not tracked)
 ```
 
-## QA summary
+## QA and scope
 
-Latest pass: `npx tsc --noEmit` and `npm run build` pass. In the cloud browser
-at 1280×720: save/load round trip restored every checked value; saving inside a
-dungeon now resumes at the entrance (a bug found and fixed in this pass); all
-four dungeons enter through the real F prompt, move, show crisp prompts and exit
-back to their world entrances; no page errors.
+See QA.md for historical testing. Run npm test for current dungeon checks. Fast travel is available outdoors. Continue resumes an interior save outside the entrance. The save storage key retains its v2 suffix for compatibility with older sessions. Version 3 records character HP and downed state.
 
-Screenshots and full details are in [`QA.md`](QA.md). Not rechecked after the
-pixel pass: a full elite boss fight, and touch or mobile layouts.
-
-## Notes and limits
-
-- Region names, dungeon content and several story records are marked
-  `[Proposal]` in game and in code. They are draft material, not approved canon.
-- The 2D build is the test and reference build for rules and content. The 3D
-  build in `../PARADOX-3D/` is the game direction.
-- The pixel pass lowers world resolution on purpose. Fine text is never
-  rasterised into the pixel buffer; it is drawn afterwards at full resolution.
+Regions, dungeon content and records marked [Proposal] remain drafts. The illustrated migration is ongoing. Original artwork and historical QA screenshots are not proof of current runtime coverage.
