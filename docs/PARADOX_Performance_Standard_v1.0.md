@@ -4,7 +4,7 @@
 **Target:** 8 GB RAM recommended; 4 GB RAM systems must remain a supported playability target.
 
 ## 1. Core principle
-PARADOX must prioritize accessibility, stable performance and gameplay over expensive graphical effects. Modern dedicated GPUs may improve visual quality, but must not be a prerequisite for playing the game. The game still uses the GPU for rendering; the goal is to keep its graphics workload modest and scalable, not to eliminate GPU use.
+PARADOX must prioritize accessibility, stable performance and gameplay over expensive graphical effects. Modern dedicated GPUs may improve visual quality, but must not be a prerequisite for playing the game. Canvas 2D must remain playable with software rendering and no WebGL.
 
 ## 2. Provisional target profile
 | Area | Recommended target | Low-end compatibility target |
@@ -19,7 +19,7 @@ PARADOX must prioritize accessibility, stable performance and gameplay over expe
 These are development targets, not verified final minimum specifications. CPU model, GPU feature support, operating system overhead, drivers, cooling and storage also affect compatibility.
 
 ## 3. Rendering and visual design
-- Keep the established stylized low-poly direction; do not pursue photorealism as a requirement.
+- Preserve the approved illustrated 2D style. Unity, mesh and GPU-specific notes below apply only to historical prototypes. Profile canvas rendering, decoded sprite memory and frame times.
 - Prefer simple materials, compact textures, texture atlases where useful, and compressed texture formats supported by the target platform.
 - Limit real-time lights, shadow-casting lights, shadow distance, cascades, reflections, transparency and post-processing.
 - Provide Low / Medium / High presets and allow resolution scaling.

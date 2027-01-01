@@ -1,6 +1,6 @@
 # PARADOX
 
-An open-world, story-driven action RPG project. The Unity 6.3 LTS target is
+An open-world, story-driven action RPG project. The historical Unity plan is
 described in `docs/`; the two playable web builds in this repository explore
 the world, rules and presentation.
 
@@ -46,7 +46,7 @@ npm run dev
 - `PARADOX/` — the active 2D prototype, its documentation, QA screenshots and test records.
 
 ## Technical baseline
-- Engine: Unity 6.3 LTS.
+- Engine: Canvas 2D with TypeScript, React and Vite.
 - Recommended memory baseline: 8 GB RAM.
 - 4 GB RAM systems remain a playability target pending real-device validation.
 - Low-end target: 720p and a 30 FPS goal, subject to profiling.

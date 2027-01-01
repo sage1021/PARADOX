@@ -1,3 +1,8 @@
+import { paintActor } from './illustrated';
+const actors: Record<string,string> = {
+  npc_pop_brann: 'smith', npc_pop_ilsa: 'healer', npc_pop_hob: 'watch',
+  npc_pop_ren: 'guard', npc_pop_mira: 'historian', npc_pop_kest: 'quest',
+};
 import type { GraphicsQuality, NPCEntity } from './types';
 import { labelState } from './labelState';
 
@@ -18,6 +23,11 @@ export function drawPopulationNpc(
   const isLow = quality === 'low';
   const phase = n.animPhase ?? 0;
   const moving = !!n.moving;
+  const actor = actors[n.id];
+  if (actor && paintActor(ctx, actor, moving ? 'walk' : 'idle', n.x, n.y, n.facing, time + phase, 0)) {
+    if (!labelState.suppressInWorld) drawPopulationNpcLabels(ctx, n, showTags);
+    return;
+  }
   const walk = n.walkAmount ?? 0;
   const stride = moving ? Math.sin(time * 7.2 + phase) * (0.45 + walk * 0.55) : 0;
   const idleSway = Math.sin(time * 1.4 + phase) * 0.6;
