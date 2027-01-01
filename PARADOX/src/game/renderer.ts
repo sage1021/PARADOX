@@ -1,3 +1,4 @@
+import { quarterSurface } from './paintedQuarter';
 import { QuarterArt } from './quarterArt';
 import { drawEnemy, drawNpc, drawNpcLabel, drawPlayableCharacter } from './characterRenderer';
 import { drawCatalogueCharacter } from './characterCatalogueRenderer';
@@ -205,6 +206,7 @@ export class ParadoxRenderer {
     this.quarter.ground(ctx, vl, vt, vr, vb);
     this.drawRoads(ctx, state.world, isLow, vl, vr, vt, vb);
     this.drawSettlementPlaza(ctx, state.time, vl, vr, vt, vb);
+    quarterSurface(ctx, vl, vt, vr, vb);
 
     // 3. Water, oasis, waterfall pools, wetlands & chasms (zero ctx.clip)
     this.drawWater(ctx, state.world, state.time, q, vl, vr, vt, vb);

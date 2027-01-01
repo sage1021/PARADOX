@@ -1,3 +1,4 @@
+import { quarterProp } from './paintedQuarter';
 import { birchCrown } from './quarterArt';
 import { REGIONS, WORLD_SIZE } from './narrative';
 import { GraphicsQuality, PuzzleNode, RegionId, WorldProp } from './types';
@@ -697,6 +698,7 @@ export class EnvRenderer {
     const isLow = quality === 'low';
     const shDir = p.uncannyShadow ? -1 : 1; // Subtle "something is slightly wrong" shadow direction!
     const shX = (12 * shDir - shadowSlip * 18) * s;
+    if (quarterProp(ctx,p,shX)) return;
 
     if (p.kind === 'tree_birch' || p.kind === 'kapok_tree' || p.kind === 'oasis_palm') {
       if (!isLow) {
